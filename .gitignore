@@ -1,0 +1,7 @@
+.env
+.env.*
+*.local
+generateur_vendeur.py
+__pycache__/
+.DS_Store
+Thumbs.db
