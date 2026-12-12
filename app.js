@@ -1,4 +1,4 @@
-if ("serviceWorker" in navigator) {
+if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("./sw.js").catch(() => {});
   });
@@ -7,17 +7,21 @@ if ("serviceWorker" in navigator) {
 // Constantes identiques à generer_tricale.py
 const PARAM_A = 0.30;
 const PARAM_B = 0.06;
+const JOURS_ESSAI_TP = 3; // Essai gratuit sur le Tableau de Prospérité (3 jours)
 const STORAGE_KEY = "tricale_pro_mobile_db_v1";
 
-// À remplacer par l'URL de votre Worker / API (ex. Cloudflare Worker, Netlify/Vercel Function)
-const LICENCE_API_URL = "https://VOTRE-WORKER.workers.dev/api/verify-licence";
+// URL officielle de votre Worker Cloudflare
+const LICENCE_API_URL = "https://tricale-licence-api.stronong.workers.dev/api/verify-licence";
 
 const OFFRES = {
-  TP_PROMO_3M: { nom: "Tableau Prospérité — Promo -60% (3 mois)", module: "PROSPERITE" },
-  TP_ANNUEL_1A: { nom: "Tableau Prospérité — Abonnement 1 an", module: "PROSPERITE" },
-  TR_PROMO_3M: { nom: "Tableau Remboursement — Promo -60% (3 mois)", module: "REMBOURSEMENT" },
-  TR_ANNUEL_1A: { nom: "Tableau Remboursement — Abonnement 1 an", module: "REMBOURSEMENT" },
-  PACK_COMPLET_1A: { nom: "Pack Intégral (Prospérité + Remboursement — 1 an)", module: "TOUT" }
+  TP_PROMO_3M:         { nom: "Tableau Prospérité — Promo -60% (3 mois)", module: "PROSPERITE" },
+  TP_ANNUEL_1A:        { nom: "Tableau Prospérité — Abonnement 1 an", module: "PROSPERITE" },
+  TR_PROMO_3M:         { nom: "Tableau Remboursement — Promo -60% (3 mois)", module: "REMBOURSEMENT" },
+  TR_ANNUEL_1A:        { nom: "Tableau Remboursement — Abonnement 1 an", module: "REMBOURSEMENT" },
+  PACK_COMPLET_1A:     { nom: "Pack Intégral (Prospérité + Remboursement — 1 an)", module: "TOUT" },
+  PACK_PME_1A:         { nom: "Pack TriCale Pro PME (Jusqu'à 3 postes — 1 an)", module: "PME" },
+  PACK_SUPERMARCHE_1A: { nom: "Pack Business Supermarché & Clinique (10 postes — 1 an)", module: "BUSINESS" },
+  PACK_CORPORATE_1A:   { nom: "Édition Corporate & Groupes Multi-Filiales (1 an)", module: "CORPORATE" }
 };
 
 const COORDONNEES_PAIEMENT =
@@ -28,13 +32,14 @@ const COORDONNEES_PAIEMENT =
   "• Banque ECOBANK : 0021543592\n\n" +
   "• Titulaire : Karl Strong COMLAN\n\n" +
   "Tarifs :\n" +
-  "• Promo -60 % (3 mois) : 400 FCFA\n" +
-  "• Abonnement annuel (1 an) : 1 000 FCFA";
+  "• Particuliers : 400 FCFA (3 mois) | 1 000 FCFA / an\n" +
+  "• Pack PME (3 postes) : 50 000 à 150 000 FCFA / an\n" +
+  "• Pack Business Supermarché : 250 000 à 600 000 FCFA / an";
 
 const MESSAGES_PUB = [
   "🔥 1 000 FCFA/an — RÉDUCTION 60 % PENDANT 3 MOIS (400 FCFA) sur le Tableau de Remboursement !",
-  "✓ Inclus : RD Mois & Années ×12 + 3 Calebasses + BN/PV/FT + Historique multi-années.",
-  "💳 MTN : +229 01 97 32 49 71 | MOOV : 01 60 99 12 14 | CELTIIS : 01 47 49 72 52 | ECOBANK : 0021543592 | Titulaire : Karl Strong COMLAN"
+  "🏢 Nouveau : Espace Entreprise PME & Supermarchés (Consolidation Multi-Caisses & Code PIN Direction) !",
+  "💳 MTN : +229 01 97 32 49 71 | MOOV : 01 60 99 12 14 | CELTIIS : 01 47 49 72 52 | ECOBANK : 0021543592"
 ];
 
 const todayISO = () => new Date().toISOString().slice(0, 10);
@@ -46,10 +51,11 @@ function chargerDB() {
   if (brut) {
     try {
       const db = JSON.parse(brut);
-      if (!db.licencesValidees) db.licencesValidees = [];
+      if (!Array.isArray(db.clesActives)) db.clesActives = [];
+      if (!Array.isArray(db.licencesValidees)) db.licencesValidees = [];
       const auj = todayISO();
-      if (auj < db.derniereDateVue) db.horlogeManipulee = true;
-      else if (auj > db.derniereDateVue) db.derniereDateVue = auj;
+      if (db.derniereDateVue && auj < db.derniereDateVue) db.horlogeManipulee = true;
+      else if (!db.derniereDateVue || auj > db.derniereDateVue) db.derniereDateVue = auj;
       sauvegarderDB(db);
       return db;
     } catch (_e) {}
@@ -61,7 +67,7 @@ function chargerDB() {
     derniereDateVue: todayISO(),
     horlogeManipulee: false,
     clesActives: [],
-    licencesValidees: [], // { cle, codeOffre, module, nomOffre, expiration, verifieLe }
+    licencesValidees: [],
     nbFamille: 4,
     lignesTP: [
       { id: 1, date: todayISO(), libelle: "Exemple : Laitue (lot)", qte: 50, ppu: 300, pvu: 500 }
@@ -81,19 +87,12 @@ function sauvegarderDB(db) {
 let DB = chargerDB();
 
 // ==========================================================
-// VÉRIFICATION CÔTÉ SERVEUR (AUCUNE SECRET_KEY CÔTÉ CLIENT)
+// VÉRIFICATION CÔTÉ SERVEUR (CLOUDFLARE WORKER)
 // ==========================================================
 async function verifierCleServeur(cle) {
-  if (!cle || !cle.trim().toUpperCase().startsWith("TRICALE-")) {
-    return { valide: false, raison: "Format de clé invalide" };
-  }
-  const cleNorm = cle.trim().toUpperCase();
-
-  if (!LICENCE_API_URL || LICENCE_API_URL.includes("VOTRE-WORKER")) {
-    return {
-      valide: false,
-      raison: "Service de licence non configuré (déployez votre Worker et renseignez LICENCE_API_URL)"
-    };
+  const cleNorm = String(cle || "").trim().toUpperCase();
+  if (!cleNorm.startsWith("TRICALE-")) {
+    return { valide: false, raison: "Format de clé invalide (doit commencer par TRICALE-)" };
   }
 
   try {
@@ -124,38 +123,39 @@ async function verifierCleServeur(cle) {
       verifieLe: todayISO()
     };
   } catch (_e) {
-    // Repli hors ligne : uniquement si la clé a déjà été validée par le serveur sur cet appareil
     const cache = (DB.licencesValidees || []).find((l) => l.cle === cleNorm);
     if (cache && todayISO() <= cache.expiration) {
       return { ...cache, valide: true, horsLigne: true };
     }
-    return { valide: false, raison: "Connexion requise pour vérifier la clé" };
+    return { valide: false, raison: "Connexion Internet requise pour la première activation de la clé" };
   }
 }
 
 async function verifierDroitsUtilisateur() {
-  const inst = new Date(DB.dateInstallation + "T00:00:00");
-  const auj = new Date(todayISO() + "T00:00:00");
+  const inst = new Date(`${DB.dateInstallation}T00:00:00`);
+  const auj = new Date(`${todayISO()}T00:00:00`);
   const joursDepuisInstall = Math.floor((auj - inst) / 86400000);
 
-  const essaiTpActif = !DB.horlogeManipulee && joursDepuisInstall >= 0 && joursDepuisInstall < 30;
-  const joursRestants = essaiTpActif ? Math.max(0, 30 - joursDepuisInstall) : 0;
+  const essaiTpActif = !DB.horlogeManipulee && joursDepuisInstall >= 0 && joursDepuisInstall < JOURS_ESSAI_TP;
+  const joursRestants = essaiTpActif ? Math.max(0, JOURS_ESSAI_TP - joursDepuisInstall) : 0;
 
   let tpActif = essaiTpActif;
   let trActif = false;
   let detailTp = essaiTpActif
-    ? `Essai gratuit (${joursRestants} jour(s) restant(s) sur 30)`
+    ? `Essai gratuit (${joursRestants} jour(s) restant(s) sur ${JOURS_ESSAI_TP})`
     : "Expiré (400 FCFA / 3 mois ou 1 000 FCFA / an requis)";
   let detailTr = "Verrouillé (400 FCFA / 3 mois en promo -60 % ou 1 000 FCFA / an)";
 
   const aujourd = todayISO();
+  const modulesTousAcces = ["TOUT", "PME", "BUSINESS", "CORPORATE"];
+
   for (const lic of DB.licencesValidees || []) {
     if (!lic.expiration || aujourd > lic.expiration) continue;
-    if (lic.module === "PROSPERITE" || lic.module === "TOUT") {
+    if (lic.module === "PROSPERITE" || modulesTousAcces.includes(lic.module)) {
       tpActif = true;
       detailTp = `Actif (${lic.nomOffre} — expire le ${lic.expiration})`;
     }
-    if (lic.module === "REMBOURSEMENT" || lic.module === "TOUT") {
+    if (lic.module === "REMBOURSEMENT" || modulesTousAcces.includes(lic.module)) {
       trActif = true;
       detailTr = `Actif (${lic.nomOffre} — expire le ${lic.expiration})`;
     }
@@ -198,14 +198,220 @@ function calculerLigneTR(row, x) {
 }
 
 // ==========================================================
-// NAVIGATION & RENDU UI
+// NAVIGATION & ACTIONS UTILISATEUR
 // ==========================================================
 function switchTab(tabId) {
   document.querySelectorAll(".tab-pane").forEach((el) => el.classList.remove("active"));
   document.querySelectorAll("nav.bottom-nav button").forEach((el) => el.classList.remove("active"));
-  document.getElementById(`tab-${tabId}`).classList.add("active");
-  document.getElementById(`nav-${tabId}`).classList.add("active");
+  const pane = document.getElementById(`tab-${tabId}`);
+  const navBtn = document.getElementById(`nav-${tabId}`);
+  if (pane) pane.classList.add("active");
+  if (navBtn) navBtn.classList.add("active");
   if (tabId === "graph") renderCharts();
+  if (tabId === "ent" && typeof rendreInterfaceEntreprise === "function") {
+    rendreInterfaceEntreprise();
+  }
+}
+
+async function actionActiverCle() {
+  const input = document.getElementById("entry-cle");
+  const cle = (input?.value || "").trim().toUpperCase();
+  if (!cle) {
+    alert("Veuillez coller votre clé d'activation TRICALE-...");
+    return;
+  }
+
+  const res = await verifierCleServeur(cle);
+  if (!res.valide) {
+    alert(`Activation impossible : ${res.raison}`);
+    return;
+  }
+
+  DB.licencesValidees = (DB.licencesValidees || []).filter((l) => l.cle !== res.cle);
+  DB.licencesValidees.push(res);
+  if (!DB.clesActives.includes(res.cle)) DB.clesActives.push(res.cle);
+  sauvegarderDB(DB);
+
+  if (input) input.value = "";
+  await rafraichirTout();
+  if (typeof rendreInterfaceEntreprise === "function") rendreInterfaceEntreprise();
+  alert(`Licence activée avec succès !\nOffre : ${res.nomOffre}\nValable jusqu'au : ${res.expiration}`);
+}
+
+function afficherPaiements() {
+  alert(COORDONNEES_PAIEMENT);
+}
+
+function copierDemandeCle(formule = "1 000 FCFA / an") {
+  const msg =
+    `Bonjour Karl Strong COMLAN, je souhaite activer TriCale Pro (${formule}).\n` +
+    `Mon Code Appareil : ${DB.codeAppareil}`;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(msg).then(
+      () => alert("Message de demande copié ! Collez-le sur WhatsApp (+229 01 97 32 49 71)."),
+      () => prompt("Copiez ce message :", msg)
+    );
+  } else {
+    prompt("Copiez ce message :", msg);
+  }
+}
+
+function ouvrirPopupPromo() {
+  const m = document.getElementById("modal-promo");
+  if (m) m.classList.add("open");
+}
+
+function fermerPopupPromo() {
+  const m = document.getElementById("modal-promo");
+  if (m) m.classList.remove("open");
+}
+
+function changerX(val) {
+  const n = Math.max(1, Math.min(20, Number(val) || 4));
+  DB.nbFamille = n;
+  sauvegarderDB(DB);
+  rafraichirTout();
+}
+
+function ajouterLigneTP() {
+  const date = document.getElementById("tp-date").value || todayISO();
+  const libelle = (document.getElementById("tp-libelle").value || "").trim();
+  const qte = Number(document.getElementById("tp-qte").value) || 0;
+  const ppu = Number(document.getElementById("tp-ppu").value) || 0;
+  const pvu = Number(document.getElementById("tp-pvu").value) || 0;
+
+  if (!libelle || qte <= 0) {
+    alert("Veuillez renseigner un libellé et une quantité supérieure à 0.");
+    return;
+  }
+
+  DB.lignesTP.push({ id: Date.now(), date, libelle, qte, ppu, pvu });
+  sauvegarderDB(DB);
+
+  document.getElementById("tp-libelle").value = "";
+  document.getElementById("tp-qte").value = "";
+  document.getElementById("tp-ppu").value = "";
+  document.getElementById("tp-pvu").value = "";
+  rafraichirTout();
+}
+
+function supprimerLigneTP(id) {
+  DB.lignesTP = DB.lignesTP.filter((r) => r.id !== id);
+  sauvegarderDB(DB);
+  rafraichirTout();
+}
+
+function ajouterLigneTR() {
+  const date = document.getElementById("tr-date").value || todayISO();
+  const libelle = (document.getElementById("tr-libelle").value || "").trim();
+  const qte = Number(document.getElementById("tr-qte").value) || 0;
+  const ppu = Number(document.getElementById("tr-ppu").value) || 0;
+  const pvu = Number(document.getElementById("tr-pvu").value) || 0;
+
+  if (!libelle || qte <= 0) {
+    alert("Veuillez renseigner un libellé et une quantité supérieure à 0.");
+    return;
+  }
+
+  DB.lignesTR.push({ id: Date.now(), date, libelle, qte, ppu, pvu });
+  sauvegarderDB(DB);
+
+  document.getElementById("tr-libelle").value = "";
+  document.getElementById("tr-qte").value = "";
+  document.getElementById("tr-ppu").value = "";
+  document.getElementById("tr-pvu").value = "";
+  rafraichirTout();
+}
+
+function supprimerLigneTR(id) {
+  DB.lignesTR = DB.lignesTR.filter((r) => r.id !== id);
+  sauvegarderDB(DB);
+  rafraichirTout();
+}
+
+// ==========================================================
+// RENDU DES TABLEAUX, KPI, GRAPHIQUES & EXPORT EXCEL
+// ==========================================================
+let chartInstances = {};
+
+function renderCharts() {
+  if (typeof Chart === "undefined") return;
+  const calcTP = DB.lignesTP.map((r) => calculerLigneTP(r, DB.nbFamille));
+  const calcTR = DB.lignesTR.map((r) => calculerLigneTR(r, DB.nbFamille));
+
+  const sum = (arr, k) => arr.reduce((acc, it) => acc + (it[k] || 0), 0);
+  const sfTot = sum(calcTP, "sf") + sum(calcTR, "sf");
+  const eTot = sum(calcTP, "e") + sum(calcTR, "e");
+  const cTot = sum(calcTP, "c") + sum(calcTR, "c");
+  const bnTot = sum(calcTP, "bn") + sum(calcTR, "bn");
+
+  if (chartInstances.cal) chartInstances.cal.destroy();
+  chartInstances.cal = new Chart(document.getElementById("chartCalebasses"), {
+    type: "doughnut",
+    data: {
+      labels: ["Salaire Fixe (SF)", "Épargnes (E)", "Croissances (C)", "Bénéfice Net (BN)"],
+      datasets: [{ data: [sfTot, eTot, cTot, bnTot], backgroundColor: ["#1B365D", "#2D6A4F", "#006D77", "#7F4F24"] }]
+    },
+    options: { responsive: true, maintainAspectRatio: false }
+  });
+
+  if (chartInstances.flux) chartInstances.flux.destroy();
+  chartInstances.flux = new Chart(document.getElementById("chartFlux"), {
+    type: "bar",
+    data: {
+      labels: ["Revenus Bruts", "Dépenses", "Bénéfices Bruts", "Remb. Dettes (Mois)"],
+      datasets: [{
+        label: "FCFA",
+        data: [
+          sum(calcTP, "rb") + sum(calcTR, "rb"),
+          sum(calcTP, "d") + sum(calcTR, "d"),
+          sum(calcTP, "bb") + sum(calcTR, "bb"),
+          sum(calcTR, "rdMois")
+        ],
+        backgroundColor: ["#006D77", "#9B2226", "#2D6A4F", "#7F4F24"]
+      }]
+    },
+    options: { responsive: true, maintainAspectRatio: false }
+  });
+
+  const parAnnee = {};
+  [...calcTP, ...calcTR].forEach((r) => {
+    if (!parAnnee[r.annee]) parAnnee[r.annee] = { e: 0, c: 0, rd: 0 };
+    parAnnee[r.annee].e += r.e || 0;
+    parAnnee[r.annee].c += r.c || 0;
+    parAnnee[r.annee].rd += r.rdMois || 0;
+  });
+  const annees = Object.keys(parAnnee).sort();
+
+  if (chartInstances.hist) chartInstances.hist.destroy();
+  chartInstances.hist = new Chart(document.getElementById("chartHistorique"), {
+    type: "line",
+    data: {
+      labels: annees,
+      datasets: [
+        { label: "Épargnes", data: annees.map((a) => parAnnee[a].e), borderColor: "#2D6A4F" },
+        { label: "Croissances", data: annees.map((a) => parAnnee[a].c), borderColor: "#006D77" },
+        { label: "RD Mois", data: annees.map((a) => parAnnee[a].rd), borderColor: "#7F4F24" }
+      ]
+    },
+    options: { responsive: true, maintainAspectRatio: false }
+  });
+}
+
+function exporterExcelXlsx() {
+  if (typeof XLSX === "undefined") {
+    alert("Module Excel non chargé. Vérifiez votre connexion Internet une première fois.");
+    return;
+  }
+  const calcTP = DB.lignesTP.map((r) => calculerLigneTP(r, DB.nbFamille));
+  const calcTR = DB.lignesTR.map((r) => calculerLigneTR(r, DB.nbFamille));
+
+  const wb = XLSX.utils.book_new();
+  const wsTP = XLSX.utils.json_to_sheet(calcTP);
+  const wsTR = XLSX.utils.json_to_sheet(calcTR);
+  XLSX.utils.book_append_sheet(wb, wsTP, "Tableau_Prosperite");
+  XLSX.utils.book_append_sheet(wb, wsTR, "Tableau_Remboursement");
+  XLSX.writeFile(wb, `TriCale_Pro_${todayISO()}.xlsx`);
 }
 
 async function rafraichirTout() {
@@ -237,345 +443,118 @@ async function rafraichirTout() {
   document.getElementById("tr-content").style.display = droits.trActif ? "block" : "none";
   document.getElementById("tr-lock-reason").textContent = droits.detailTr;
 
-  renderTP();
-  renderTR();
-  renderHistorique();
-}
-
-function renderTP() {
-  const rows = DB.lignesTP.map((r) => calculerLigneTP(r, DB.nbFamille));
-  const tot = rows.reduce(
-    (acc, r) => {
-      acc.qte += r.qte; acc.rb += r.rb; acc.d += r.d; acc.bb += r.bb;
-      acc.sf += r.sf; acc.e += r.e; acc.c += r.c; acc.bn += r.bn;
-      acc.pv += r.pv; acc.ft += r.ft;
-      return acc;
-    },
-    { qte: 0, rb: 0, d: 0, bb: 0, sf: 0, e: 0, c: 0, bn: 0, pv: 0, ft: 0 }
-  );
-
+  // Rendu TP
+  const calcTP = DB.lignesTP.map((r) => calculerLigneTP(r, DB.nbFamille));
+  const sumTP = (k) => calcTP.reduce((s, r) => s + (r[k] || 0), 0);
   document.getElementById("tp-kpis").innerHTML = `
-    <div class="kpi"><span>Revenus Brut (RB)</span><strong>${fmtFCFA(tot.rb)}</strong></div>
-    <div class="kpi"><span>Dépense (D)</span><strong>${fmtFCFA(tot.d)}</strong></div>
-    <div class="kpi"><span>Bénéfices Brut (BB)</span><strong>${fmtFCFA(tot.bb)}</strong></div>
-    <div class="kpi gold"><span>Salaire Fixe (SF)</span><strong>${fmtFCFA(tot.sf)}</strong></div>
-    <div class="kpi gold"><span>Épargnes (E)</span><strong>${fmtFCFA(tot.e)}</strong></div>
-    <div class="kpi gold"><span>Croissances (C)</span><strong>${fmtFCFA(tot.c)}</strong></div>
-    <div class="kpi"><span>Bénéfices Net (BN)</span><strong>${fmtFCFA(tot.bn)}</strong></div>
-    <div class="kpi"><span>Planif. Vie (PV)</span><strong>${fmtFCFA(tot.pv)}</strong></div>
-    <div class="kpi"><span>Fond Trésorerie (FT)</span><strong>${fmtFCFA(tot.ft)}</strong></div>
+    <div class="kpi"><span>Salaire Fixe (SF)</span><strong>${fmtFCFA(sumTP("sf"))}</strong></div>
+    <div class="kpi"><span>Épargnes (E)</span><strong>${fmtFCFA(sumTP("e"))}</strong></div>
+    <div class="kpi"><span>Croissances (C)</span><strong>${fmtFCFA(sumTP("c"))}</strong></div>
+    <div class="kpi gold"><span>Bénéfice Net (BN)</span><strong>${fmtFCFA(sumTP("bn"))}</strong></div>
+    <div class="kpi"><span>Planif. Vie (PV)</span><strong>${fmtFCFA(sumTP("pv"))}</strong></div>
+    <div class="kpi"><span>Fond Trésorerie (FT)</span><strong>${fmtFCFA(sumTP("ft"))}</strong></div>
   `;
 
-  const tbody = document.getElementById("tbody-tp");
-  tbody.innerHTML =
-    `<tr class="total-row">
-      <td class="left">TOTAL GÉNÉRAL</td><td class="center">—</td><td class="center">—</td>
-      <td>${fmtInt(tot.qte)}</td><td class="center">—</td><td class="center">—</td>
-      <td>${fmtFCFA(tot.rb)}</td><td>${fmtFCFA(tot.d)}</td><td>${fmtFCFA(tot.bb)}</td>
-      <td>${fmtFCFA(tot.sf)}</td><td>${fmtFCFA(tot.e)}</td><td>${fmtFCFA(tot.c)}</td>
-      <td>${fmtFCFA(tot.bn)}</td><td>${fmtFCFA(tot.pv)}</td><td>${fmtFCFA(tot.ft)}</td><td>—</td>
-    </tr>` +
-    rows
+  document.getElementById("tbody-tp").innerHTML =
+    calcTP
       .map(
         (r) => `<tr>
-          <td class="center">${r.date}</td><td class="center">${r.annee}</td><td class="left">${r.libelle}</td>
-          <td>${fmtInt(r.qte)}</td><td>${fmtFCFA(r.ppu)}</td><td>${fmtFCFA(r.pvu)}</td>
-          <td>${fmtFCFA(r.rb)}</td><td>${fmtFCFA(r.d)}</td><td>${fmtFCFA(r.bb)}</td>
-          <td>${fmtFCFA(r.sf)}</td><td>${fmtFCFA(r.e)}</td><td>${fmtFCFA(r.c)}</td>
-          <td>${fmtFCFA(r.bn)}</td><td>${fmtFCFA(r.pv)}</td><td>${fmtFCFA(r.ft)}</td>
-          <td class="center"><button class="del-btn" onclick="supprimerLigne('TP', ${r.id})">Suppr.</button></td>
-        </tr>`
+      <td class="center">${r.date}</td><td class="center">${r.annee}</td><td class="left">${r.libelle}</td>
+      <td>${fmtInt(r.qte)}</td><td>${fmtInt(r.ppu)}</td><td>${fmtInt(r.pvu)}</td>
+      <td>${fmtInt(r.rb)}</td><td>${fmtInt(r.d)}</td><td>${fmtInt(r.bb)}</td>
+      <td>${fmtInt(r.sf)}</td><td>${fmtInt(r.e)}</td><td>${fmtInt(r.c)}</td>
+      <td>${fmtInt(r.bn)}</td><td>${fmtInt(r.pv)}</td><td>${fmtInt(r.ft)}</td>
+      <td class="center"><button class="del-btn" onclick="supprimerLigneTP(${r.id})">✕</button></td>
+    </tr>`
       )
-      .join("");
-}
+      .join("") +
+    `<tr class="total-row">
+      <td colspan="6" class="left">TOTAL TP</td>
+      <td>${fmtInt(sumTP("rb"))}</td><td>${fmtInt(sumTP("d"))}</td><td>${fmtInt(sumTP("bb"))}</td>
+      <td>${fmtInt(sumTP("sf"))}</td><td>${fmtInt(sumTP("e"))}</td><td>${fmtInt(sumTP("c"))}</td>
+      <td>${fmtInt(sumTP("bn"))}</td><td>${fmtInt(sumTP("pv"))}</td><td>${fmtInt(sumTP("ft"))}</td><td></td>
+    </tr>`;
 
-function renderTR() {
-  const rows = DB.lignesTR.map((r) => calculerLigneTR(r, DB.nbFamille));
-  const tot = rows.reduce(
-    (acc, r) => {
-      acc.qte += r.qte; acc.rb += r.rb; acc.d += r.d; acc.bb += r.bb;
-      acc.rdMois += r.rdMois; acc.rdAnnees += r.rdAnnees;
-      acc.sf += r.sf; acc.e += r.e; acc.c += r.c;
-      acc.bn += r.bn; acc.pv += r.pv; acc.ft += r.ft;
-      return acc;
-    },
-    { qte: 0, rb: 0, d: 0, bb: 0, rdMois: 0, rdAnnees: 0, sf: 0, e: 0, c: 0, bn: 0, pv: 0, ft: 0 }
-  );
-
+  // Rendu TR
+  const calcTR = DB.lignesTR.map((r) => calculerLigneTR(r, DB.nbFamille));
+  const sumTR = (k) => calcTR.reduce((s, r) => s + (r[k] || 0), 0);
   document.getElementById("tr-kpis").innerHTML = `
-    <div class="kpi debt-box"><span>RD — Mois</span><strong>${fmtFCFA(tot.rdMois)}</strong></div>
-    <div class="kpi debt-box"><span>RD — Années (×12)</span><strong>${fmtFCFA(tot.rdAnnees)}</strong></div>
-    <div class="kpi"><span>Bénéfices Brut (BB)</span><strong>${fmtFCFA(tot.bb)}</strong></div>
-    <div class="kpi gold"><span>Salaire Fixe (SF)</span><strong>${fmtFCFA(tot.sf)}</strong></div>
-    <div class="kpi gold"><span>Épargnes (E)</span><strong>${fmtFCFA(tot.e)}</strong></div>
-    <div class="kpi gold"><span>Croissances (C)</span><strong>${fmtFCFA(tot.c)}</strong></div>
-    <div class="kpi"><span>Bénéfices Net (BN)</span><strong>${fmtFCFA(tot.bn)}</strong></div>
-    <div class="kpi"><span>Planif. Vie (PV)</span><strong>${fmtFCFA(tot.pv)}</strong></div>
-    <div class="kpi"><span>Fond Trésorerie (FT)</span><strong>${fmtFCFA(tot.ft)}</strong></div>
+    <div class="kpi debt-box"><span>RD — Mois</span><strong>${fmtFCFA(sumTR("rdMois"))}</strong></div>
+    <div class="kpi debt-box"><span>RD — Années (×12)</span><strong>${fmtFCFA(sumTR("rdAnnees"))}</strong></div>
+    <div class="kpi"><span>Salaire Fixe (SF)</span><strong>${fmtFCFA(sumTR("sf"))}</strong></div>
+    <div class="kpi"><span>Épargnes (E)</span><strong>${fmtFCFA(sumTR("e"))}</strong></div>
+    <div class="kpi"><span>Croissances (C)</span><strong>${fmtFCFA(sumTR("c"))}</strong></div>
+    <div class="kpi gold"><span>Fond Trésorerie (FT)</span><strong>${fmtFCFA(sumTR("ft"))}</strong></div>
   `;
 
-  const tbody = document.getElementById("tbody-tr");
-  tbody.innerHTML =
-    `<tr class="total-row">
-      <td class="left">TOTAL GÉNÉRAL</td><td class="center">—</td><td class="center">—</td>
-      <td>${fmtInt(tot.qte)}</td><td class="center">—</td><td class="center">—</td>
-      <td>${fmtFCFA(tot.rb)}</td><td>${fmtFCFA(tot.d)}</td><td>${fmtFCFA(tot.bb)}</td>
-      <td>${fmtFCFA(tot.rdMois)}</td><td>${fmtFCFA(tot.rdAnnees)}</td>
-      <td>${fmtFCFA(tot.sf)}</td><td>${fmtFCFA(tot.e)}</td><td>${fmtFCFA(tot.c)}</td>
-      <td>${fmtFCFA(tot.bn)}</td><td>${fmtFCFA(tot.pv)}</td><td>${fmtFCFA(tot.ft)}</td><td>—</td>
-    </tr>` +
-    rows
+  document.getElementById("tbody-tr").innerHTML =
+    calcTR
       .map(
         (r) => `<tr>
-          <td class="center">${r.date}</td><td class="center">${r.annee}</td><td class="left">${r.libelle}</td>
-          <td>${fmtInt(r.qte)}</td><td>${fmtFCFA(r.ppu)}</td><td>${fmtFCFA(r.pvu)}</td>
-          <td>${fmtFCFA(r.rb)}</td><td>${fmtFCFA(r.d)}</td><td>${fmtFCFA(r.bb)}</td>
-          <td>${fmtFCFA(r.rdMois)}</td><td>${fmtFCFA(r.rdAnnees)}</td>
-          <td>${fmtFCFA(r.sf)}</td><td>${fmtFCFA(r.e)}</td><td>${fmtFCFA(r.c)}</td>
-          <td>${fmtFCFA(r.bn)}</td><td>${fmtFCFA(r.pv)}</td><td>${fmtFCFA(r.ft)}</td>
-          <td class="center"><button class="del-btn" onclick="supprimerLigne('TR', ${r.id})">Suppr.</button></td>
-        </tr>`
+      <td class="center">${r.date}</td><td class="center">${r.annee}</td><td class="left">${r.libelle}</td>
+      <td>${fmtInt(r.qte)}</td><td>${fmtInt(r.ppu)}</td><td>${fmtInt(r.pvu)}</td>
+      <td>${fmtInt(r.rb)}</td><td>${fmtInt(r.d)}</td><td>${fmtInt(r.bb)}</td>
+      <td>${fmtInt(r.rdMois)}</td><td>${fmtInt(r.rdAnnees)}</td>
+      <td>${fmtInt(r.sf)}</td><td>${fmtInt(r.e)}</td><td>${fmtInt(r.c)}</td>
+      <td>${fmtInt(r.bn)}</td><td>${fmtInt(r.pv)}</td><td>${fmtInt(r.ft)}</td>
+      <td class="center"><button class="del-btn" onclick="supprimerLigneTR(${r.id})">✕</button></td>
+    </tr>`
       )
-      .join("");
-}
+      .join("") +
+    `<tr class="total-row">
+      <td colspan="6" class="left">TOTAL TR</td>
+      <td>${fmtInt(sumTR("rb"))}</td><td>${fmtInt(sumTR("d"))}</td><td>${fmtInt(sumTR("bb"))}</td>
+      <td>${fmtInt(sumTR("rdMois"))}</td><td>${fmtInt(sumTR("rdAnnees"))}</td>
+      <td>${fmtInt(sumTR("sf"))}</td><td>${fmtInt(sumTR("e"))}</td><td>${fmtInt(sumTR("c"))}</td>
+      <td>${fmtInt(sumTR("bn"))}</td><td>${fmtInt(sumTR("pv"))}</td><td>${fmtInt(sumTR("ft"))}</td><td></td>
+    </tr>`;
 
-function consoliderHistorique() {
-  const tpRows = DB.lignesTP.map((r) => calculerLigneTP(r, DB.nbFamille));
-  const trRows = DB.lignesTR.map((r) => calculerLigneTR(r, DB.nbFamille));
-  const annees = new Set([
-    new Date().getFullYear(),
-    ...tpRows.map((r) => r.annee),
-    ...trRows.map((r) => r.annee)
-  ]);
+  // Rendu Historique Multi-Années
+  const histMap = {};
+  [...calcTP, ...calcTR].forEach((r) => {
+    if (!histMap[r.annee]) {
+      histMap[r.annee] = { rb: 0, d: 0, bb: 0, rdMois: 0, sf: 0, e: 0, c: 0, bn: 0, pv: 0, ft: 0 };
+    }
+    const h = histMap[r.annee];
+    h.rb += r.rb || 0;
+    h.d += r.d || 0;
+    h.bb += r.bb || 0;
+    h.rdMois += r.rdMois || 0;
+    h.sf += r.sf || 0;
+    h.e += r.e || 0;
+    h.c += r.c || 0;
+    h.bn += r.bn || 0;
+    h.pv += r.pv || 0;
+    h.ft += r.ft || 0;
+  });
 
-  return Array.from(annees)
-    .sort((a, b) => a - b)
+  document.getElementById("tbody-hist").innerHTML = Object.keys(histMap)
+    .sort()
     .map((an) => {
-      const fTp = tpRows.filter((r) => r.annee === an);
-      const fTr = trRows.filter((r) => r.annee === an);
-      const sum = (arr, k) => arr.reduce((s, x) => s + (x[k] || 0), 0);
-      return {
-        annee: an,
-        rb: sum(fTp, "rb") + sum(fTr, "rb"),
-        d: sum(fTp, "d") + sum(fTr, "d"),
-        bb: sum(fTp, "bb") + sum(fTr, "bb"),
-        rdMois: sum(fTr, "rdMois"),
-        sf: sum(fTp, "sf") + sum(fTr, "sf"),
-        e: sum(fTp, "e") + sum(fTr, "e"),
-        c: sum(fTp, "c") + sum(fTr, "c"),
-        bn: sum(fTp, "bn") + sum(fTr, "bn"),
-        pv: sum(fTp, "pv") + sum(fTr, "pv"),
-        ft: sum(fTp, "ft") + sum(fTr, "ft")
-      };
-    });
-}
-
-function renderHistorique() {
-  const hist = consoliderHistorique();
-  document.getElementById("tbody-hist").innerHTML = hist
-    .map(
-      (h) => `<tr>
-        <td class="center"><strong>${h.annee}</strong></td>
-        <td>${fmtFCFA(h.rb)}</td><td>${fmtFCFA(h.d)}</td><td>${fmtFCFA(h.bb)}</td>
-        <td>${fmtFCFA(h.rdMois)}</td><td>${fmtFCFA(h.sf)}</td><td>${fmtFCFA(h.e)}</td>
-        <td>${fmtFCFA(h.c)}</td><td>${fmtFCFA(h.bn)}</td><td>${fmtFCFA(h.pv)}</td><td>${fmtFCFA(h.ft)}</td>
-      </tr>`
-    )
+      const h = histMap[an];
+      return `<tr>
+        <td class="center"><strong>${an}</strong></td>
+        <td>${fmtInt(h.rb)}</td><td>${fmtInt(h.d)}</td><td>${fmtInt(h.bb)}</td>
+        <td>${fmtInt(h.rdMois)}</td><td>${fmtInt(h.sf)}</td><td>${fmtInt(h.e)}</td>
+        <td>${fmtInt(h.c)}</td><td>${fmtInt(h.bn)}</td><td>${fmtInt(h.pv)}</td><td>${fmtInt(h.ft)}</td>
+      </tr>`;
+    })
     .join("");
 }
 
-let charts = {};
-function renderCharts() {
-  if (typeof Chart === "undefined") return;
-  const hist = consoliderHistorique();
-  const tot = hist.reduce(
-    (a, h) => {
-      a.rb += h.rb; a.d += h.d; a.bb += h.bb; a.rdMois += h.rdMois;
-      a.sf += h.sf; a.e += h.e; a.c += h.c; a.bn += h.bn;
-      return a;
-    },
-    { rb: 0, d: 0, bb: 0, rdMois: 0, sf: 0, e: 0, c: 0, bn: 0 }
-  );
+// Initialisation au chargement
+document.addEventListener("DOMContentLoaded", () => {
+  const tpDate = document.getElementById("tp-date");
+  const trDate = document.getElementById("tr-date");
+  if (tpDate) tpDate.value = todayISO();
+  if (trDate) trDate.value = todayISO();
 
-  Object.values(charts).forEach((ch) => ch && ch.destroy());
+  let pubIdx = 0;
+  setInterval(() => {
+    pubIdx = (pubIdx + 1) % MESSAGES_PUB.length;
+    const bar = document.getElementById("bandeau-pub");
+    if (bar) bar.textContent = MESSAGES_PUB[pubIdx];
+  }, 6000);
 
-  charts.calebasses = new Chart(document.getElementById("chartCalebasses"), {
-    type: "doughnut",
-    data: {
-      labels: ["Salaire Fixe (SF)", "Épargnes (E)", "Croissances (C)", "Remboursement (RD)", "Bénéfice Net (BN)"],
-      datasets: [{
-        data: [tot.sf, tot.e, tot.c, tot.rdMois, Math.max(0, tot.bn)],
-        backgroundColor: ["#006D77", "#2D6A4F", "#FFE66D", "#7F4F24", "#1B365D"]
-      }]
-    },
-    options: { responsive: true, maintainAspectRatio: false }
-  });
-
-  charts.flux = new Chart(document.getElementById("chartFlux"), {
-    type: "bar",
-    data: {
-      labels: ["Revenus Bruts", "Dépenses", "Bénéfices Bruts", "Bénéfices Nets"],
-      datasets: [{
-        label: "Montant (FCFA)",
-        data: [tot.rb, tot.d, tot.bb, tot.bn],
-        backgroundColor: ["#1B365D", "#9B2226", "#006D77", "#2D6A4F"]
-      }]
-    },
-    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
-  });
-
-  charts.hist = new Chart(document.getElementById("chartHistorique"), {
-    type: "line",
-    data: {
-      labels: hist.map((h) => h.annee),
-      datasets: [
-        { label: "Épargnes", data: hist.map((h) => h.e), borderColor: "#2D6A4F", tension: 0.25 },
-        { label: "Croissances", data: hist.map((h) => h.c), borderColor: "#006D77", tension: 0.25 },
-        { label: "RD Mois", data: hist.map((h) => h.rdMois), borderColor: "#7F4F24", tension: 0.25 }
-      ]
-    },
-    options: { responsive: true, maintainAspectRatio: false }
-  });
-}
-
-function changerX(val) {
-  DB.nbFamille = Math.max(1, Number(val || 1));
-  sauvegarderDB(DB);
   rafraichirTout();
-}
-
-function ajouterLigneTP() {
-  const date = document.getElementById("tp-date").value || todayISO();
-  const libelle = document.getElementById("tp-libelle").value.trim();
-  const qte = Number(document.getElementById("tp-qte").value || 0);
-  const ppu = Number(document.getElementById("tp-ppu").value || 0);
-  const pvu = Number(document.getElementById("tp-pvu").value || 0);
-  if (!libelle || qte <= 0) {
-    alert("Veuillez saisir un libellé et une quantité valide.");
-    return;
-  }
-  DB.lignesTP.push({ id: Date.now(), date, libelle, qte, ppu, pvu });
-  sauvegarderDB(DB);
-  document.getElementById("tp-libelle").value = "";
-  document.getElementById("tp-qte").value = "";
-  document.getElementById("tp-ppu").value = "";
-  document.getElementById("tp-pvu").value = "";
-  rafraichirTout();
-}
-
-function ajouterLigneTR() {
-  const date = document.getElementById("tr-date").value || todayISO();
-  const libelle = document.getElementById("tr-libelle").value.trim();
-  const qte = Number(document.getElementById("tr-qte").value || 0);
-  const ppu = Number(document.getElementById("tr-ppu").value || 0);
-  const pvu = Number(document.getElementById("tr-pvu").value || 0);
-  if (!libelle || qte <= 0) {
-    alert("Veuillez saisir un libellé et une quantité valide.");
-    return;
-  }
-  DB.lignesTR.push({ id: Date.now(), date, libelle, qte, ppu, pvu });
-  sauvegarderDB(DB);
-  document.getElementById("tr-libelle").value = "";
-  document.getElementById("tr-qte").value = "";
-  document.getElementById("tr-ppu").value = "";
-  document.getElementById("tr-pvu").value = "";
-  rafraichirTout();
-}
-
-function supprimerLigne(type, id) {
-  if (type === "TP") DB.lignesTP = DB.lignesTP.filter((r) => r.id !== id);
-  else DB.lignesTR = DB.lignesTR.filter((r) => r.id !== id);
-  sauvegarderDB(DB);
-  rafraichirTout();
-}
-
-async function actionActiverCle() {
-  const cle = document.getElementById("entry-cle").value.trim().toUpperCase();
-  if (!cle.startsWith("TRICALE-")) {
-    alert("Collez une clé officielle au format TRICALE-... fournie après paiement.");
-    return;
-  }
-  const res = await verifierCleServeur(cle);
-  if (!res.valide) {
-    alert(`Clé invalide : ${res.raison}`);
-    return;
-  }
-  if (!DB.clesActives.includes(cle)) DB.clesActives.push(cle);
-  DB.licencesValidees = (DB.licencesValidees || []).filter((l) => l.cle !== cle);
-  DB.licencesValidees.push({
-    cle,
-    codeOffre: res.codeOffre,
-    module: res.module,
-    nomOffre: res.nomOffre,
-    expiration: res.expiration,
-    verifieLe: res.verifieLe
-  });
-  sauvegarderDB(DB);
-  document.getElementById("entry-cle").value = "";
-  alert(`Activation réussie !\n${res.nomOffre}\nValide jusqu'au : ${res.expiration}`);
-  rafraichirTout();
-}
-
-function afficherPaiements() {
-  alert(COORDONNEES_PAIEMENT);
-}
-
-function copierDemandeCle(offreSuggeree = "[400 FCFA / 3 mois -60% OU 1 000 FCFA / an]") {
-  const texte =
-    "Bonjour, je souhaite activer TriCale Pro.\n" +
-    `Code appareil : ${DB.codeAppareil}\n` +
-    `Offre choisie : ${offreSuggeree}\n` +
-    "Référence de paiement : [MTN +229 0197324971 / MOOV 0160991214 / CELTIIS 0147497252 / ECOBANK 0021543592]";
-  if (navigator.clipboard) navigator.clipboard.writeText(texte);
-  alert("Le message de demande de clé (avec votre code appareil) est copié !");
-}
-
-function ouvrirPopupPromo() {
-  document.getElementById("modal-promo").classList.add("open");
-}
-function fermerPopupPromo() {
-  document.getElementById("modal-promo").classList.remove("open");
-}
-
-async function exporterExcelXlsx() {
-  const droits = await verifierDroitsUtilisateur();
-  if (!droits.tpActif && !droits.trActif) {
-    alert(COORDONNEES_PAIEMENT);
-    return;
-  }
-  if (typeof XLSX === "undefined") {
-    alert("Module Excel hors ligne en cours de chargement. Réessayez dans un instant.");
-    return;
-  }
-  const wb = XLSX.utils.book_new();
-  const tpData = DB.lignesTP.map((r) => {
-    const c = calculerLigneTP(r, DB.nbFamille);
-    return {
-      Date: c.date, Année: c.annee, Libellé: c.libelle, QTE: c.qte, PPU: c.ppu, PVU: c.pvu,
-      RB: c.rb, Dépense: c.d, BB: c.bb, SF: c.sf, Épargnes: c.e, Croissances: c.c,
-      BN: c.bn, PV: c.pv, FT: c.ft
-    };
-  });
-  const trData = DB.lignesTR.map((r) => {
-    const c = calculerLigneTR(r, DB.nbFamille);
-    return {
-      Date: c.date, Année: c.annee, Libellé: c.libelle, QTE: c.qte, PPU: c.ppu, PVU: c.pvu,
-      RB: c.rb, Dépense: c.d, BB: c.bb, "RD Mois": c.rdMois, "RD Années": c.rdAnnees,
-      SF: c.sf, Épargnes: c.e, Croissances: c.c, BN: c.bn, PV: c.pv, FT: c.ft
-    };
-  });
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(tpData), "Prosperite");
-  if (droits.trActif) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(trData), "Remboursement");
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(consoliderHistorique()), "Historique_Suivi");
-  XLSX.writeFile(wb, "Mon_Entreprise_TriCale_Pro.xlsx");
-}
-
-let idxPub = 0;
-setInterval(() => {
-  idxPub = (idxPub + 1) % MESSAGES_PUB.length;
-  document.getElementById("bandeau-pub").textContent = MESSAGES_PUB[idxPub];
-}, 6000);
-
-document.getElementById("tp-date").value = todayISO();
-document.getElementById("tr-date").value = todayISO();
-rafraichirTout();
+});

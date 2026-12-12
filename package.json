@@ -1,0 +1,40 @@
+{
+  "name": "tricale-pro",
+  "version": "1.0.0",
+  "description": "TriCale Pro — Planifier sa vie et celle de sa postérité",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder"
+  },
+  "devDependencies": {
+    "electron": "^32.0.0",
+    "electron-builder": "^25.0.0"
+  },
+  "build": {
+    "appId": "com.tricalepro.app",
+    "productName": "TriCale Pro",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "index.html",
+      "app.js",
+      "enterprise.js",
+      "manifest.json",
+      "sw.js",
+      "main.js",
+      "icon-192.png",
+      "icon-512.png"
+    ],
+    "win": {
+      "target": "nsis"
+    },
+    "mac": {
+      "target": "dmg"
+    },
+    "linux": {
+      "target": ["AppImage", "deb"]
+    }
+  }
+}

@@ -192,7 +192,7 @@
       background: #fff;
       border-top: 1px solid var(--border);
       display: grid;
-      grid-template-columns: repeat(5, 1fr);
+      grid-template-columns: repeat(6, 1fr);
       z-index: 30;
     }
     nav.bottom-nav button {
@@ -472,6 +472,49 @@
         </div>
       </div>
     </section>
+    <!-- ONGLET 6 : ESPACE ENTREPRISE (PME / SUPERMARCHÉ) -->
+<section id="tab-ent" class="tab-pane">
+  <div id="ent-lock" class="lock-screen">
+    <h3>ESPACE ENTREPRISE (PME & SUPERMARCHÉS) — LICENCE PRO REQUISE</h3>
+    <p>Gérez plusieurs caisses ou rayons, verrouillez les 3 Calebasses par Code PIN Direction et éditez vos rapports PDF officiels.</p>
+    <p><strong>Pack PME :</strong> 50 000 – 150 000 FCFA/an • <strong>Pack Supermarché :</strong> 250 000 – 600 000 FCFA/an</p>
+    <button class="btn-teal" onclick="switchTab('accueil')">Activer ma clé Entreprise</button>
+  </div>
+
+  <div id="ent-content" style="display:none;">
+    <div class="frame">
+      <div class="frame-title">
+        <span>Pilotage Direction & Sécurité</span>
+        <button id="btnToggleModeCaissier" onclick="basculerModeCaissier()">🔓 Mode Direction</button>
+      </div>
+      <div class="direction-only form-grid">
+        <div class="full"><label>Raison sociale</label><input id="entRaisonSociale" placeholder="Nom de l'entreprise" /></div>
+        <div><label>Numéro IFU</label><input id="entIfu" placeholder="IFU" /></div>
+        <div><label>Numéro RCCM</label><input id="entRccm" placeholder="RCCM" /></div>
+        <div><label>Téléphone</label><input id="entTelephone" placeholder="Téléphone" /></div>
+        <div><label>Ville / Adresse</label><input id="entAdresse" placeholder="Abomey-Calavi / Cotonou" /></div>
+        <div class="full"><button class="btn-navy btn-full" onclick="enregistrerProfilEntreprise()">💾 Enregistrer le profil légal</button></div>
+      </div>
+    </div>
+
+    <div class="frame">
+      <div class="frame-title">
+        <span>Recettes & Charges par Caisse / Rayon</span>
+        <button class="btn-teal" onclick="ajouterRayonOuCaisse()">+ Caisse / Rayon</button>
+      </div>
+      <div id="listeRayonsContainer"></div>
+    </div>
+
+    <div class="frame direction-only" style="background:var(--notice);">
+      <div class="frame-title">Consolidation Direction — 3 Calebasses</div>
+      <div id="resumeConsolidationBox" style="font-size:.9rem; line-height:1.6;"></div>
+      <div class="btn-row" style="margin-top:12px;">
+        <button class="btn-hist" onclick="cloturerJourneeConsolidee()">✅ Clôturer la journée</button>
+        <button class="btn-debt" onclick="imprimerRapportEntreprisePDF()">🖨️ Rapport Officiel PDF</button>
+      </div>
+    </div>
+  </div>
+</section>
   </main>
 
   <!-- BANDEAU PUBLICITAIRE ROTATIF (comme app.py) -->
@@ -486,6 +529,7 @@
     <button id="nav-tr" onclick="switchTab('tr')"><span class="ico">💳</span>Rembours.</button>
     <button id="nav-graph" onclick="switchTab('graph')"><span class="ico">📊</span>Graphiques</button>
     <button id="nav-hist" onclick="switchTab('hist')"><span class="ico">📅</span>Historique</button>
+    <button id="nav-ent" onclick="switchTab('ent'); rendreInterfaceEntreprise();"><span class="ico">🏢</span>Entreprise</button>
   </nav>
 
   <!-- POPUP OFFRE REMBOURSEMENT (identique à promo.py) -->
@@ -518,5 +562,6 @@
   </div>
 
   <script src="app.js"></script>
+  <script src="enterprise.js"></script>
 </body>
 </html>
