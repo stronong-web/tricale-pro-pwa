@@ -1,40 +1,50 @@
-name: Build TriCale Pro Desktop
+name: Build TriCale Pro (Windows, macOS, Linux)
 
 on:
-  workflow_dispatch:
   push:
-    branches:
-      - principal
+    branches: [ main ]
+    tags: [ "v*" ]
+  workflow_dispatch:
 
 jobs:
   build:
     strategy:
-      fail-fast: false
       matrix:
         os: [windows-latest, macos-latest, ubuntu-latest]
+
     runs-on: ${{ matrix.os }}
 
     steps:
-      - name: Checkout
+      - name: Récupérer le code
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
+      - name: Installer Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: npm
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Installer les dépendances
+        run: npm install
 
-      - name: Build Electron installers
-        run: npm run dist
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Compiler Windows (.exe)
+        if: matrix.os == 'windows-latest'
+        run: npx electron-builder --win --publish never
 
-      - name: Upload artifacts
+      - name: Compiler macOS (.dmg)
+        if: matrix.os == 'macos-latest'
+        run: npx electron-builder --mac --publish never
+
+      - name: Compiler Linux (.AppImage & .deb)
+        if: matrix.os == 'ubuntu-latest'
+        run: npx electron-builder --linux --publish never
+
+      - name: Sauvegarder les installateurs
         uses: actions/upload-artifact@v4
         with:
-          name: tricale-pro-${{ matrix.os }}
-          path: dist/*
+          name: TriCale-Pro-${{ matrix.os }}
+          path: |
+            dist/*.exe
+            dist/*.dmg
+            dist/*.AppImage
+            dist/*.deb
           if-no-files-found: warn
