@@ -34,10 +34,10 @@ jobs:
       - name: Compiler macOS (.dmg)
         if: matrix.os == 'macos-latest'
         run: npx electron-builder --mac --publish never
-
-      - name: Compiler Linux (.AppImage & .deb)
+        
+      - name: Compiler Linux (.AppImage)
         if: matrix.os == 'ubuntu-latest'
-        run: npx electron-builder --linux --publish never
+        run: npx electron-builder --linux AppImage --publish never
 
       - name: Sauvegarder les installateurs
         uses: actions/upload-artifact@v4
