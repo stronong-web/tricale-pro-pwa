@@ -2,6 +2,8 @@
   "name": "tricale-pro",
   "version": "1.0.0",
   "description": "TriCale Pro — Planifier sa vie et celle de sa postérité",
+  "description": "TriCale Pro — Planifier sa vie et celle de sa postérité",
+"author": "Abraham COMLAN <entrepreneuragricole@yahoo.fr>",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
