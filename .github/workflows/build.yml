@@ -1,10 +1,10 @@
-name: Créer TriCale Pro (Windows, macOS, Linux)
+name: Build TriCale Pro (Windows, macOS, Linux)
 
 on:
-  workflow_dispatch:
   push:
-    branches:
-      - principal
+    branches: [ principal ]
+    tags: [ "v*" ]
+  workflow_dispatch:
 
 jobs:
   build:
@@ -12,27 +12,37 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest, macos-latest, ubuntu-latest]
+
     runs-on: ${{ matrix.os }}
 
     steps:
-      - name: Récupération du code
+      - name: Récupérer le code
         uses: actions/checkout@v4
 
-      - name: Installation de Node.js
+      - name: Installer Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20
 
-      - name: Installation des dépendances
+      - name: Installer les dépendances
         run: npm install
 
-      - name: Compilation de TriCale Pro
-        run: npx electron-builder --publish never
+      - name: Compiler Windows (.exe)
+        if: matrix.os == 'windows-latest'
+        run: npx electron-builder --win --publish never
 
-      - name: Sauvegarde des installateurs
+      - name: Compiler macOS (.dmg)
+        if: matrix.os == 'macos-latest'
+        run: npx electron-builder --mac --publish never
+
+      - name: Compiler Linux (.AppImage & .deb)
+        if: matrix.os == 'ubuntu-latest'
+        run: npx electron-builder --linux --publish never
+
+      - name: Sauvegarder les installateurs
         uses: actions/upload-artifact@v4
         with:
-          name: tricale-pro-${{ matrix.os }}
+          name: TriCale-Pro-${{ matrix.os }}
           path: |
             dist/*.exe
             dist/*.dmg
