@@ -2,656 +2,653 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#0f172a" />
-  <title>TriCale Pro — Suite Complète Entrepôt, Facturation & Gestion</title>
-  <link rel="manifest" href="manifest.json" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1B365D" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>TriCale Pro</title>
   <style>
     :root {
-      --bg: #0f172a;
-      --surface: #1e293b;
-      --surface-2: #334155;
-      --border: #334155;
-      --text: #f8fafc;
-      --text-muted: #94a3b8;
-      --primary: #3b82f6;
-      --accent: #10b981;
-      --warning: #f59e0b;
-      --danger: #ef4444;
-      --radius: 10px;
+      --bg: #F4F6F9;
+      --surface: #FFFFFF;
+      --navy: #1B365D;
+      --teal: #006D77;
+      --debt: #7F4F24;
+      --hist: #2D6A4F;
+      --input: #FFFDF0;
+      --total: #E2ECE9;
+      --notice: #EDF6F9;
+      --border: #CBD5E1;
+      --text: #0F172A;
+      --muted: #475569;
     }
-
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: Calibri, "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
-      line-height: 1.5;
       min-height: 100vh;
+      -webkit-tap-highlight-color: transparent;
     }
-
-    #globalPaywall {
-      position: fixed;
-      inset: 0;
-      background: radial-gradient(circle at top, #1e293b 0%, #090d16 100%);
-      z-index: 9999;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-      overflow-y: auto;
-    }
-    #globalPaywall.unlocked { display: none; }
-
-    .paywall-card {
-      background: var(--surface);
-      border: 1px solid rgba(59, 130, 246, 0.4);
-      border-radius: 16px;
-      max-width: 780px;
-      width: 100%;
-      padding: 28px;
-      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.7);
-    }
-    .promo-ribbon {
-      display: inline-block;
-      background: rgba(16, 185, 129, 0.15);
-      color: #34d399;
-      border: 1px solid rgba(16, 185, 129, 0.4);
-      font-weight: 800;
-      font-size: 0.8rem;
-      padding: 4px 12px;
-      border-radius: 999px;
-      margin-bottom: 10px;
-    }
-    .price-hero {
-      display: flex;
-      align-items: baseline;
-      gap: 12px;
-      margin: 10px 0 16px;
-      flex-wrap: wrap;
-    }
-    .price-hero .now { font-size: 2.2rem; font-weight: 900; color: #fff; }
-    .price-hero .old { font-size: 1.1rem; text-decoration: line-through; color: var(--text-muted); }
-    .price-hero .period { font-size: 0.9rem; color: #34d399; font-weight: 600; }
-
-    .included-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 8px;
-      background: var(--bg);
-      padding: 14px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      margin-bottom: 18px;
-      font-size: 0.85rem;
-    }
-
     header {
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
-      padding: 12px 20px;
+      background: var(--navy);
+      color: #fff;
+      padding: 10px 14px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 8px;
       position: sticky;
       top: 0;
-      z-index: 50;
+      z-index: 40;
     }
-    .brand { display: flex; align-items: center; gap: 10px; }
-    .brand h1 { font-size: 1.15rem; font-weight: 800; }
+    .brand { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .brand h1 { font-size: 1.08rem; font-weight: 700; letter-spacing: 0.4px; }
     .badge-abo {
       font-size: 0.75rem;
       font-weight: 700;
-      padding: 3px 10px;
+      padding: 3px 9px;
       border-radius: 999px;
-      background: rgba(16, 185, 129, 0.15);
-      color: #34d399;
-      border: 1px solid rgba(16, 185, 129, 0.35);
+      background: var(--total);
+      color: var(--hist);
       cursor: pointer;
     }
-
     .nav-tabs {
       display: flex;
-      flex-wrap: wrap;
-      gap: 5px;
-      background: var(--bg);
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      gap: 4px;
+      background: rgba(255,255,255,0.12);
       padding: 4px;
-      border-radius: var(--radius);
-      border: 1px solid var(--border);
+      border-radius: 8px;
+      max-width: 100%;
     }
     .nav-tab {
+      flex: 0 0 auto;
       background: transparent;
       border: none;
-      color: var(--text-muted);
-      padding: 7px 12px;
-      border-radius: 7px;
-      font-size: 0.82rem;
-      font-weight: 600;
+      color: #DCE6F1;
+      padding: 6px 11px;
+      border-radius: 6px;
+      font-size: 0.84rem;
+      font-weight: 700;
       cursor: pointer;
     }
-    .nav-tab:hover { color: #fff; }
-    .nav-tab.active { background: var(--primary); color: #fff; }
+    .nav-tab.active { background: #fff; color: var(--navy); }
+    .nav-tab.locked::after { content: " 🔒"; font-size: 0.74rem; }
 
+    .header-actions { display: flex; gap: 6px; flex-wrap: wrap; }
     button {
       font-family: inherit;
-      font-size: 0.85rem;
-      font-weight: 600;
-      padding: 8px 14px;
-      border-radius: 8px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      padding: 7px 12px;
+      border-radius: 6px;
       border: 1px solid var(--border);
-      background: var(--surface-2);
-      color: var(--text);
+      background: #fff;
+      color: var(--navy);
       cursor: pointer;
+      touch-action: manipulation;
     }
-    button:hover { filter: brightness(1.1); }
-    .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
-    .btn-success { background: var(--accent); border-color: var(--accent); color: #064e3b; }
-    .btn-warning { background: var(--warning); border-color: var(--warning); color: #451a03; }
-    .btn-danger { background: rgba(239, 68, 68, 0.15); border-color: var(--danger); color: #fca5a5; }
-    .btn-sm { padding: 5px 10px; font-size: 0.78rem; }
+    .btn-teal { background: var(--teal); border-color: var(--teal); color: #fff; }
+    .btn-debt { background: var(--debt); border-color: var(--debt); color: #fff; }
+    .btn-hist { background: var(--hist); border-color: var(--hist); color: #fff; }
 
-    input, select, textarea {
-      width: 100%;
-      padding: 8px 11px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: var(--bg);
-      color: var(--text);
-      font-family: inherit;
-      font-size: 0.88rem;
-    }
-    label { display: block; font-size: 0.78rem; color: var(--text-muted); margin-bottom: 4px; font-weight: 500; }
-
-    main { max-width: 1380px; margin: 0 auto; padding: 18px; }
+    main { max-width: 100%; padding: 10px; }
     .view-section { display: none; }
     .view-section.active { display: block; }
 
-    .grid-2 { display: grid; grid-template-columns: 390px 1fr; gap: 18px; align-items: start; }
-    .grid-equal { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
-    @media (max-width: 920px) { .grid-2, .grid-equal { grid-template-columns: 1fr; } }
-
-    .card {
-      background: var(--surface);
+    .toolbar {
+      background: #fff;
       border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 16px;
-      margin-bottom: 16px;
-    }
-    .card-header {
+      border-radius: 6px;
+      padding: 8px 10px;
+      margin-bottom: 8px;
       display: flex;
-      justify-content: space-between;
-      align-items: center;
+      flex-wrap: wrap;
       gap: 8px;
-      margin-bottom: 12px;
-      padding-bottom: 10px;
-      border-bottom: 1px solid var(--border);
+      align-items: center;
     }
-    .card-title { font-size: 0.98rem; font-weight: 700; }
-    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
-    .form-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 10px; }
-    .form-group { margin-bottom: 10px; }
-
-    .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-      gap: 12px;
-      margin-bottom: 16px;
-    }
-    .kpi-box {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 14px;
-    }
-    .kpi-label { font-size: 0.72rem; color: var(--text-muted); text-transform: uppercase; }
-    .kpi-val { font-size: 1.35rem; font-weight: 800; margin-top: 3px; }
-    .kpi-sub { font-size: 0.75rem; color: var(--accent); margin-top: 2px; }
-
-    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
-    th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--border); }
-    th { color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase; }
-
-    .alert-box {
-      padding: 10px 14px;
-      border-radius: 8px;
-      font-size: 0.85rem;
-      margin-bottom: 10px;
-      border: 1px solid;
-    }
-    .alert-danger { background: rgba(239, 68, 68, 0.14); border-color: var(--danger); color: #fecaca; }
-    .alert-ok { background: rgba(16, 185, 129, 0.14); border-color: var(--accent); color: #a7f3d0; }
-
-    .canvas-wrap {
-      background: #0b1120;
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 10px;
-      text-align: center;
+    .sheet-wrap {
       overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      background: #fff;
+      border: 1px solid #94A3B8;
     }
-    canvas { max-width: 100%; height: auto; }
+    table.sheet {
+      width: max-content;
+      min-width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+    table.sheet th, table.sheet td {
+      border: 1px solid #CBD5E1;
+      padding: 6px 8px;
+      white-space: nowrap;
+      vertical-align: middle;
+    }
+    .banner-tp { background: var(--navy); color: #fff; font-size: 1rem; font-weight: 700; text-align: center; height: 36px; }
+    .banner-tr { background: var(--debt); color: #fff; font-size: 1rem; font-weight: 700; text-align: center; height: 36px; }
+    .banner-hist { background: var(--hist); color: #fff; font-size: 1rem; font-weight: 700; text-align: center; height: 36px; }
+    .banner-param { background: var(--navy); color: #fff; font-size: 1rem; font-weight: 700; text-align: center; height: 36px; }
 
-    @media print {
-      body * { visibility: hidden; }
-      #zoneImpressionFacture, #zoneImpressionFacture * { visibility: visible; }
-      #zoneImpressionFacture {
-        position: fixed;
-        inset: 0;
-        background: #fff !important;
-        color: #000 !important;
-        padding: 24px;
-      }
+    .row-total td { background: var(--total); font-weight: 700; text-align: right; }
+    .row-total td:first-child { text-align: left; }
+    .sub-input { background: var(--input); color: var(--navy); font-weight: 700; text-align: center; font-size: 0.8rem; }
+    .sub-out { background: var(--notice); color: var(--navy); font-weight: 700; text-align: center; font-size: 0.8rem; }
+    .sub-debt { background: var(--total); color: var(--navy); font-weight: 700; text-align: center; font-size: 0.8rem; }
+
+    .col-hdr-teal { background: var(--teal); color: #fff; font-weight: 700; text-align: center; }
+    .col-hdr-debt { background: var(--debt); color: #fff; font-weight: 700; text-align: center; }
+    .col-hdr-hist { background: var(--hist); color: #fff; font-weight: 700; text-align: center; }
+
+    .cell-input { background: var(--input); }
+    .cell-input input {
+      width: 100%;
+      min-width: 90px;
+      border: none;
+      background: transparent;
+      font-family: inherit;
+      font-size: 0.88rem;
+      color: var(--text);
+      outline: none;
+    }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .center { text-align: center; }
+
+    .locked-screen {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .locked-screen table { width: 100%; border-collapse: collapse; }
+    .locked-screen td { border: 1px solid #CBD5E1; padding: 12px 14px; font-size: 0.94rem; }
+    .locked-screen td:first-child { background: var(--total); font-weight: 700; width: 210px; }
+    .locked-screen td:last-child { background: var(--input); }
+
+    #paywallModal {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      z-index: 999;
+    }
+    #paywallModal.open { display: flex; }
+    .modal-card {
+      background: #fff;
+      border: 2px solid var(--navy);
+      border-radius: 10px;
+      max-width: 540px;
+      width: 100%;
+      padding: 20px;
+    }
+    .mono { font-family: Consolas, monospace; }
+    .muted { color: var(--muted); font-size: 0.88rem; }
+    .ok { color: var(--hist); font-weight: 700; }
+    .err { color: #9B2226; font-weight: 700; }
+
+    @media (max-width: 640px) {
+      header { padding: 8px 10px; }
+      .brand h1 { font-size: 1rem; }
+      button { padding: 6px 10px; font-size: 0.8rem; }
+      .locked-screen td { display: block; width: 100% !important; }
     }
   </style>
 </head>
 <body>
 
-<div id="globalPaywall">
-  <div class="paywall-card">
-    <span class="promo-ribbon">🔥 OFFRE DE LANCEMENT — -55 % DE RÉDUCTION</span>
-    <h1 style="font-size: 1.6rem; margin-bottom: 6px;">Accès Annuel Intégral — TriCale Pro</h1>
-    <p id="paywallSubMsg" style="color: var(--text-muted); font-size: 0.92rem;">
-      L’accès au logiciel nécessite un abonnement annuel actif. Entrez votre clé générée en local
-      (<strong>TRICALE-OFFRE-AAAAMMJJ-SIG</strong> ou <strong>TRICALE-PRO-XXXX-SIG</strong>).
-    </p>
-
-    <div class="price-hero">
-      <span class="now">60 000 FCFA</span>
-      <span class="old">133 500 FCFA</span>
-      <span class="period">/ an (Tous les outils inclus)</span>
-    </div>
-
-    <div class="included-grid">
-      <div>✅ Calepinage palettes & conteneurs</div>
-      <div>✅ Gestion entrepôt & alertes de stock</div>
-      <div>✅ Facturation client PDF immédiate</div>
-      <div>✅ Historique complet par Mois & Année</div>
-      <div>✅ Paliers fiscaux & bilan par pays</div>
-      <div>✅ Kit de formation intégré</div>
-    </div>
-
-    <div style="background: var(--bg); padding: 16px; border-radius: 10px; border: 1px solid var(--border);">
-      <label for="paywallCodeInput" style="color: #fff; font-size: 0.88rem;">
-        🔑 Clé d'activation :
-      </label>
-      <div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;">
-        <input type="text" id="paywallCodeInput" placeholder="Ex: TRICALE-PACK_CORPORATE_1A-20271221-XXXXXXXXXXXX" style="flex:1; min-width:220px; text-transform:uppercase;" />
-        <button class="btn-success" id="btnDebloquerLogiciel">Débloquer le logiciel</button>
-      </div>
-      <p id="paywallErreurMsg" style="color: #fca5a5; font-size: 0.84rem; margin-top: 8px;"></p>
-    </div>
-
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-top:16px; flex-wrap:wrap; gap:10px;">
-      <span style="font-size: 0.8rem; color: var(--text-muted);">
-        Besoin d'une clé ? Contactez Karl Strong COMLAN (+229 01 97 32 49 71).
-      </span>
-      <button class="btn-primary" id="btnPayerAbonnement" onclick="afficherPaiements()">💳 Moyens de paiement</button>
-    </div>
-  </div>
-</div>
-
 <header>
   <div class="brand">
-    <h1>📦 TriCale Pro</h1>
-    <span id="badgeAbonnement" class="badge-abo" onclick="afficherInfosAbonnement()">Abonnement Actif</span>
+    <h1>TRICALE PRO</h1>
+    <span id="badgeStatut" class="badge-abo" onclick="ouvrirPaywall()">Essai 3j : Prosperite</span>
   </div>
-
-  <nav class="nav-tabs">
-    <button class="nav-tab active" data-view="calepinage">📐 Calepinage</button>
-    <button class="nav-tab" data-view="entrepot">🏭 Entrepôt & Stock</button>
-    <button class="nav-tab" data-view="facturation">🧾 Facturation PDF</button>
-    <button class="nav-tab" data-view="historique">📅 Historique</button>
-    <button class="nav-tab" data-view="fiscalite">⚖️ Paliers Fiscaux</button>
-    <button class="nav-tab" data-view="formation">🎓 Kit Formation</button>
+  <nav class="nav-tabs" id="navTabs">
+    <button class="nav-tab active" data-view="prosperite">Prosperite</button>
+    <button class="nav-tab locked" data-view="remboursement">Remboursement</button>
+    <button class="nav-tab locked" data-view="historique">Historique_Suivi</button>
+    <button class="nav-tab locked" data-view="parametres">Parametres</button>
   </nav>
-
-  <div style="display:flex; gap:6px;">
-    <button class="btn-sm btn-warning" id="btnExportJsonLocal" onclick="exporterSauvegardeLocale()">💾 Export JSON</button>
+  <div class="header-actions">
+    <button id="btnInstallPwa" style="display:none;" onclick="installerPwa()">Installer</button>
+    <button onclick="afficherPaiements()">Paiements</button>
+    <button class="btn-teal" onclick="ouvrirPaywall()">Entrer une clé</button>
   </div>
 </header>
 
 <main>
-  <section id="view-calepinage" class="view-section active">
-    <div class="grid-2">
-      <div>
-        <div class="card">
-          <div class="card-header">
-            <span class="card-title">1. Support (Palette / Conteneur)</span>
-            <select id="presetSupport" style="width:auto; padding:4px 8px; font-size:0.8rem;">
-              <option value="custom">Personnalisé</option>
-              <option value="1200x800x1800" selected>Palette Europe (1200×800)</option>
-              <option value="1200x1000x1800">Palette ISO (1200×1000)</option>
-              <option value="5898x2352x2393">Conteneur 20 pieds</option>
-              <option value="12032x2352x2393">Conteneur 40 pieds</option>
-            </select>
-          </div>
-          <div class="form-row-3">
-            <div><label>Longueur (mm)</label><input type="number" id="supL" value="1200" min="1" /></div>
-            <div><label>Largeur (mm)</label><input type="number" id="supW" value="800" min="1" /></div>
-            <div><label>Hauteur max (mm)</label><input type="number" id="supH" value="1800" min="1" /></div>
-          </div>
-          <div class="form-row">
-            <div><label>Charge max (kg)</label><input type="number" id="supPoidsMax" value="1000" min="1" /></div>
-            <div><label>Tare support (kg)</label><input type="number" id="supTare" value="25" min="0" /></div>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-header">
-            <span class="card-title">2. Colis / Marchandises</span>
-            <button class="btn-sm btn-primary" id="btnAjouterColis">+ Ajouter</button>
-          </div>
-          <div class="form-group">
-            <label>Référence colis</label>
-            <input type="text" id="colisNom" value="Carton Standard A" />
-          </div>
-          <div class="form-row-3">
-            <div><label>L (mm)</label><input type="number" id="colisL" value="400" min="1" /></div>
-            <div><label>l (mm)</label><input type="number" id="colisW" value="300" min="1" /></div>
-            <div><label>H (mm)</label><input type="number" id="colisH" value="250" min="1" /></div>
-          </div>
-          <div class="form-row-3">
-            <div><label>Poids (kg)</label><input type="number" id="colisPoids" value="12" step="0.1" min="0" /></div>
-            <div><label>Quantité</label><input type="number" id="colisQte" value="40" min="1" /></div>
-            <div><label>Couleur</label><input type="color" id="colisCouleur" value="#3b82f6" style="height:36px; padding:2px;" /></div>
-          </div>
-          <div id="listeColisContainer" style="margin-top:10px;"></div>
-        </div>
-      </div>
-
-      <div>
-        <div class="kpi-grid">
-          <div class="kpi-box"><div class="kpi-label">Colis placés</div><div class="kpi-val" id="kpiPlaces">0 / 0</div><div class="kpi-sub" id="kpiSupports">1 support</div></div>
-          <div class="kpi-box"><div class="kpi-label">Remplissage</div><div class="kpi-val" id="kpiVolume">0 %</div><div class="kpi-sub">Volume utile</div></div>
-          <div class="kpi-box"><div class="kpi-label">Poids total</div><div class="kpi-val" id="kpiPoids">0 kg</div><div class="kpi-sub" id="kpiPoidsStatut">Conforme</div></div>
-          <div class="kpi-box"><div class="kpi-label">Hauteur atteinte</div><div class="kpi-val" id="kpiHauteur">0 mm</div><div class="kpi-sub" id="kpiCouches">0 couche(s)</div></div>
-        </div>
-
-        <div class="card">
-          <div class="card-header">
-            <span class="card-title">Schéma de palettisation</span>
-            <button class="btn-sm btn-success" id="btnEnregistrerCalepinageHisto">💾 Archiver</button>
-          </div>
-          <div class="canvas-wrap">
-            <canvas id="calepinageCanvas" width="800" height="400"></canvas>
-          </div>
-        </div>
-      </div>
+  <section id="view-prosperite" class="view-section active">
+    <div id="tpLocked" class="locked-screen" style="display:none;">
+      <div class="banner-tp" style="padding:10px;">TABLEAU DE PROSPÉRITÉ (TP) — ESSAI DE 3 JOURS TERMINÉ</div>
+      <table>
+        <tr><td>Statut</td><td>400 FCFA/mois pendant 3 mois, puis 1 000 FCFA</td></tr>
+        <tr><td>Activation</td><td>Envoyez votre paiement puis saisissez la clé reçue dans « Entrer une clé »</td></tr>
+      </table>
     </div>
-  </section>
 
-  <section id="view-entrepot" class="view-section">
-    <div id="zoneAlertesStock"></div>
-    <div class="grid-equal">
-      <div class="card">
-        <div class="card-header"><span class="card-title">📦 Articles en Stock & Paliers d'Alerte</span></div>
-        <div class="form-row">
-          <div><label>Désignation article</label><input type="text" id="stkNom" placeholder="Ex: Sac Riz 50kg" /></div>
-          <div><label>Prix unitaire (FCFA)</label><input type="number" id="stkPrix" value="15000" min="0" /></div>
-        </div>
-        <div class="form-row-3">
-          <div><label>Stock actuel</label><input type="number" id="stkQte" value="25" min="0" /></div>
-          <div><label>Palier d'alerte</label><input type="number" id="stkSeuilAlerte" value="10" min="0" /></div>
-          <div><label>Unité</label><input type="text" id="stkUnite" value="unités" /></div>
-        </div>
-        <button class="btn-primary" id="btnAjouterStock" style="width:100%; margin-bottom:14px;">+ Ajouter / Mettre à jour</button>
-        <div style="overflow-x:auto;">
-          <table>
-            <thead><tr><th>Article</th><th>Stock</th><th>Palier</th><th>Statut</th><th>Action</th></tr></thead>
-            <tbody id="tableStockBody"></tbody>
-          </table>
-        </div>
+    <div id="tpSheet">
+      <div class="toolbar">
+        <button class="btn-teal" onclick="ajouterLigne('tp')">+ Nouvelle ligne</button>
+        <button onclick="ouvrirPaywall()">Débloquer avec une clé</button>
       </div>
-
-      <div class="card">
-        <div class="card-header"><span class="card-title">🏗️ Profil Société & Rayonnages</span></div>
-        <div class="form-row">
-          <div><label>Raison sociale</label><input type="text" id="entRaisonSociale" placeholder="Nom entreprise" /></div>
-          <div><label>N° IFU / RCCM</label><input type="text" id="entIfu" placeholder="Ex: 3202600012345" /></div>
-        </div>
-        <button class="btn-success" id="btnEnregistrerProfil" style="width:100%; margin-bottom:14px;" onclick="enregistrerProfilEntreprise()">Enregistrer le profil</button>
-        <div id="resumeConsolidationBox" style="background:var(--bg); padding:12px; border-radius:8px; margin-bottom:12px;"></div>
-        <div id="listeRayonsContainer"></div>
-      </div>
-    </div>
-  </section>
-
-  <section id="view-facturation" class="view-section">
-    <div class="grid-equal">
-      <div class="card">
-        <div class="card-header"><span class="card-title">🧾 Éditeur de Facture Client</span></div>
-        <div class="form-row">
-          <div><label>N° Facture</label><input type="text" id="facNumero" value="FAC-2026-001" /></div>
-          <div><label>Date</label><input type="date" id="facDate" /></div>
-        </div>
-        <div class="form-row">
-          <div><label>Client</label><input type="text" id="facClientNom" placeholder="Nom client" /></div>
-          <div><label>Contact / IFU</label><input type="text" id="facClientContact" placeholder="Tél. ou IFU" /></div>
-        </div>
-        <div class="form-row-3">
-          <div><label>Désignation</label><input type="text" id="facLigneDesc" placeholder="Produit / service" /></div>
-          <div><label>Qté</label><input type="number" id="facLigneQte" value="1" min="1" /></div>
-          <div><label>P.U. HT</label><input type="number" id="facLignePU" value="25000" min="0" /></div>
-        </div>
-        <div class="form-row">
-          <div><label>TVA (%)</label><input type="number" id="facTva" value="18" min="0" max="100" /></div>
-          <div style="display:flex; align-items:flex-end;">
-            <button class="btn-primary" id="btnAjouterLigneFacture" style="width:100%;">+ Ajouter la ligne</button>
-          </div>
-        </div>
-        <div style="display:flex; gap:8px; margin-top:12px;">
-          <button class="btn-success" id="btnValiderEtImprimerFacture" style="flex:1;" onclick="window.print()">🖨️ Imprimer / PDF</button>
-          <button class="btn-danger btn-sm" id="btnResetFacture">Vider</button>
-        </div>
-      </div>
-
-      <div class="card" id="zoneImpressionFacture" style="background:#fff; color:#0f172a;">
-        <div style="display:flex; justify-content:space-between; border-bottom:2px solid #0f172a; padding-bottom:12px; margin-bottom:14px;">
-          <div>
-            <h2 id="prevEmetteurNom" style="font-size:1.2rem;">VOTRE ENTREPRISE</h2>
-            <p id="prevEmetteurIfu" style="font-size:0.82rem; color:#475569;">IFU / RCCM : Non renseigné</p>
-          </div>
-          <div style="text-align:right;">
-            <strong style="font-size:1.1rem;">FACTURE</strong>
-            <p id="prevFacNum" style="font-size:0.85rem;">N° FAC-2026-001</p>
-          </div>
-        </div>
-        <div style="margin-bottom:14px; font-size:0.88rem;">
-          <strong>Facturé à :</strong> <span id="prevClientNom">—</span> (<span id="prevClientContact">—</span>)
-        </div>
-        <table style="color:#0f172a;">
-          <thead><tr style="background:#f1f5f9;"><th style="color:#0f172a;">Désignation</th><th style="color:#0f172a;">Qté</th><th style="color:#0f172a;">P.U. HT</th><th style="color:#0f172a;">Total HT</th></tr></thead>
-          <tbody id="prevFacLignes"></tbody>
+      <div class="sheet-wrap">
+        <table class="sheet">
+          <thead>
+            <tr><th colspan="15" class="banner-tp">TABLEAU DE PROSPÉRITÉ (TP) — GESTION & DISPATCHING</th></tr>
+            <tr class="row-total">
+              <td>TOTAL GÉNÉRAL</td>
+              <td class="center">—</td><td class="center">—</td>
+              <td id="tpTotQte">0</td>
+              <td class="center">—</td><td class="center">—</td>
+              <td id="tpTotRb">0 FCFA</td><td id="tpTotDep">0 FCFA</td><td id="tpTotBb">0 FCFA</td>
+              <td id="tpTotSf">0 FCFA</td><td id="tpTotE">0 FCFA</td><td id="tpTotC">0 FCFA</td>
+              <td id="tpTotBn">0 FCFA</td><td id="tpTotPv">0 FCFA</td><td id="tpTotFt">0 FCFA</td>
+            </tr>
+            <tr>
+              <th colspan="6" class="sub-input">ZONES DE SAISIE LIBRE (Date, Libellé, QTE, PPU/PAU, PVU)</th>
+              <th colspan="9" class="sub-out">RÉSULTATS CALCULÉS AUTOMATIQUEMENT</th>
+            </tr>
+            <tr>
+              <th class="col-hdr-teal">Date (AAAA-MM-JJ)</th>
+              <th class="col-hdr-teal">Année</th>
+              <th class="col-hdr-teal">Libellé</th>
+              <th class="col-hdr-teal">Quantité (QTE)</th>
+              <th class="col-hdr-teal">PPU / PAU</th>
+              <th class="col-hdr-teal">Prix de vente unitaire (PVU)</th>
+              <th class="col-hdr-teal">Revenus Brut (RB)</th>
+              <th class="col-hdr-teal">Dépense (D)</th>
+              <th class="col-hdr-teal">Bénéfices Brut (BB)</th>
+              <th class="col-hdr-teal">Salaire fixe (SF)</th>
+              <th class="col-hdr-teal">Épargnes (E)</th>
+              <th class="col-hdr-teal">Croissances (C)</th>
+              <th class="col-hdr-teal">Bénéfices Net (BN)</th>
+              <th class="col-hdr-teal">Planification de vie (PV)</th>
+              <th class="col-hdr-teal">Fond de trésorerie (FT)</th>
+            </tr>
+          </thead>
+          <tbody id="bodyTP"></tbody>
         </table>
-        <div style="text-align:right; margin-top:14px; font-size:0.95rem;">
-          <p>Total HT : <strong id="prevTotalHT">0 FCFA</strong></p>
-          <p>TVA (<span id="prevTauxTva">18</span>%) : <strong id="prevMontantTva">0 FCFA</strong></p>
-          <p style="font-size:1.15rem; margin-top:4px; color:#1d4ed8;">Net TTC : <strong id="prevTotalTTC">0 FCFA</strong></p>
-        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-remboursement" class="view-section">
+    <div id="trLocked" class="locked-screen">
+      <div class="banner-tr" style="padding:10px;">TABLEAU DE REMBOURSEMENT DES DETTES (TR) — MODULE ABONNÉ</div>
+      <table>
+        <tr><td>Statut</td><td>Verrouillé — 400 FCFA/mois pendant 3 mois, puis 1 000 FCFA</td></tr>
+        <tr><td>Activation</td><td>Cliquez sur « Entrer une clé » après réception de votre clé</td></tr>
+      </table>
+    </div>
+
+    <div id="trSheet" style="display:none;">
+      <div class="toolbar">
+        <button class="btn-debt" onclick="ajouterLigne('tr')">+ Nouvelle ligne</button>
+      </div>
+      <div class="sheet-wrap">
+        <table class="sheet">
+          <thead>
+            <tr><th colspan="17" class="banner-tr">TABLEAU DE REMBOURSEMENT DES DETTES (TR) — MODULE PREMIUM</th></tr>
+            <tr class="row-total">
+              <td>TOTAL GÉNÉRAL</td>
+              <td class="center">—</td><td class="center">—</td>
+              <td id="trTotQte">0</td>
+              <td class="center">—</td><td class="center">—</td>
+              <td id="trTotRb">0 FCFA</td><td id="trTotDep">0 FCFA</td><td id="trTotBb">0 FCFA</td>
+              <td id="trTotRdM">0 FCFA</td><td id="trTotRdA">0 FCFA</td>
+              <td id="trTotSf">0 FCFA</td><td id="trTotE">0 FCFA</td><td id="trTotC">0 FCFA</td>
+              <td id="trTotBn">0 FCFA</td><td id="trTotPv">0 FCFA</td><td id="trTotFt">0 FCFA</td>
+            </tr>
+            <tr>
+              <th colspan="6" class="sub-input">SAISIE ARTICLES (Date, Libellé, QTE, PPU/PAU, PVU)</th>
+              <th colspan="3" class="sub-out">RÉSULTATS BRUTS</th>
+              <th colspan="2" class="sub-debt">REMBOURSEMENT DE DETTE (RD)</th>
+              <th colspan="6" class="sub-out">RÉPARTITION & TRÉSORERIE</th>
+            </tr>
+            <tr>
+              <th class="col-hdr-teal">Date (AAAA-MM-JJ)</th>
+              <th class="col-hdr-teal">Année</th>
+              <th class="col-hdr-teal">Libellé</th>
+              <th class="col-hdr-teal">Quantité (QTE)</th>
+              <th class="col-hdr-teal">PPU / PAU</th>
+              <th class="col-hdr-teal">Prix de vente unitaire (PVU)</th>
+              <th class="col-hdr-teal">Revenus Brut (RB)</th>
+              <th class="col-hdr-teal">Dépense (D)</th>
+              <th class="col-hdr-teal">Bénéfices Brut (BB)</th>
+              <th class="col-hdr-debt">RD — Mois</th>
+              <th class="col-hdr-debt">RD — Années</th>
+              <th class="col-hdr-teal">Salaire fixe (SF)</th>
+              <th class="col-hdr-teal">Épargnes (E)</th>
+              <th class="col-hdr-teal">Croissances (C)</th>
+              <th class="col-hdr-teal">Bénéfices Net (BN)</th>
+              <th class="col-hdr-teal">Planification de vie (PV)</th>
+              <th class="col-hdr-teal">Fond de trésorerie (FT)</th>
+            </tr>
+          </thead>
+          <tbody id="bodyTR"></tbody>
+        </table>
       </div>
     </div>
   </section>
 
   <section id="view-historique" class="view-section">
-    <div class="card">
-      <div class="card-header"><span class="card-title">📅 Historique Local</span></div>
-      <div style="overflow-x:auto;">
-        <table>
-          <thead><tr><th>Date</th><th>Type</th><th>Référence</th><th>Montant / Volume</th></tr></thead>
-          <tbody id="tableHistoriqueBody"></tbody>
-        </table>
-      </div>
+    <div class="sheet-wrap">
+      <table class="sheet">
+        <thead>
+          <tr><th colspan="11" class="banner-hist">SUIVI HISTORIQUE MULTI-ANNÉES (CONSOLIDATION GLOBALE)</th></tr>
+          <tr>
+            <th class="col-hdr-hist">Année</th>
+            <th class="col-hdr-hist">RB Total (TP + TR)</th>
+            <th class="col-hdr-hist">Dépenses Totales</th>
+            <th class="col-hdr-hist">Bénéfices Bruts Totaux</th>
+            <th class="col-hdr-hist">Remboursement Dettes (Mois cumulés)</th>
+            <th class="col-hdr-hist">Salaire Fixe Cumulé</th>
+            <th class="col-hdr-hist">Épargnes Cumulées</th>
+            <th class="col-hdr-hist">Croissances Cumulées</th>
+            <th class="col-hdr-hist">Bénéfices Nets Totaux</th>
+            <th class="col-hdr-hist">Planification de Vie Cumulée</th>
+            <th class="col-hdr-hist">Fond de Trésorerie Cumulé</th>
+          </tr>
+        </thead>
+        <tbody id="bodyHist"></tbody>
+      </table>
     </div>
   </section>
 
-  <section id="view-fiscalite" class="view-section">
-    <div class="card">
-      <div class="card-header">
-        <span class="card-title">⚖️ Paliers Fiscaux par Pays</span>
-        <select id="selectPaysFiscal" style="width:auto; min-width:220px;">
-          <option value="BJ" selected>🇧🇯 Bénin (DGI / SYSCOHADA)</option>
-          <option value="CI">🇨🇮 Côte d'Ivoire (DGI)</option>
-          <option value="SN">🇸🇳 Sénégal (DGID)</option>
-          <option value="TG">🇹🇬 Togo (OTR)</option>
-        </select>
-      </div>
-      <div id="contenuFiscalPays"></div>
-    </div>
-  </section>
-
-  <section id="view-formation" class="view-section">
-    <div class="card">
-      <div class="card-header"><span class="card-title">🎓 Kit de Formation Intégré</span></div>
-      <div id="contenuKitFormation" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap:14px;"></div>
+  <section id="view-parametres" class="view-section">
+    <div class="sheet-wrap">
+      <table class="sheet">
+        <thead>
+          <tr><th colspan="3" class="banner-param">TRICALE PRO — CONFIGURATION UTILISATEUR</th></tr>
+          <tr>
+            <th class="col-hdr-teal">Paramètre</th>
+            <th class="col-hdr-teal">Valeur</th>
+            <th class="col-hdr-teal">Information</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Nombre de personnes (X)</strong></td>
+            <td class="cell-input"><input id="paramX" type="number" min="1" max="16" value="4" onchange="majParam()" /></td>
+            <td>Saisir le nombre de personnes dans la famille (1 à 16)</td>
+          </tr>
+          <tr>
+            <td><strong>Statut d'équilibre</strong></td>
+            <td id="paramStatut" class="center">OK — Configuration valide</td>
+            <td>Vérification automatique de sécurité</td>
+          </tr>
+          <tr>
+            <td><strong>Année de démarrage</strong></td>
+            <td class="cell-input"><input id="paramAnnee" type="number" value="2026" onchange="majParam()" /></td>
+            <td>Première année du suivi dans Historique_Suivi</td>
+          </tr>
+          <tr>
+            <td><strong>Licence Prospérité</strong></td>
+            <td id="paramLicTp"></td>
+            <td>Statut hors ligne du premier tableau</td>
+          </tr>
+          <tr>
+            <td><strong>Licence Remboursement</strong></td>
+            <td id="paramLicTr"></td>
+            <td>Statut hors ligne du second tableau</td>
+          </tr>
+        </tbody>
+      </table>
     </div>
   </section>
 </main>
 
-<script src="enterprise.js"></script>
-<script src="app.js"></script>
+<!-- Modal activation uniquement (aucun générateur exposé) -->
+<div id="paywallModal">
+  <div class="modal-card">
+    <h2 style="color:var(--navy); margin-bottom:6px;">Activation de clé — TriCale Pro</h2>
+    <p class="muted" style="margin-bottom:8px;">
+      Essai 3 jours sur <strong>Prosperite</strong>. Ensuite : <strong>400 FCFA/mois pendant 3 mois</strong>, puis <strong>1 000 FCFA</strong>.
+    </p>
+    <p class="muted" style="margin-bottom:12px;">
+      MTN +229 01 97 32 49 71 • MOOV 01 60 99 12 14 • CELTIIS 01 47 49 72 52 • ECOBANK 0021543592
+    </p>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <input id="inputCle" class="mono" placeholder="TRICALE-MODULE-PALIER-AAAAMMJJ-SIG" style="flex:1; min-width:220px; padding:8px; border:1px solid #94A3B8; border-radius:6px;" />
+      <button class="btn-hist" onclick="activerCle()">Activer</button>
+      <button onclick="fermerPaywall()">Fermer</button>
+    </div>
+    <p id="msgCle" style="margin-top:8px;"></p>
+  </div>
+</div>
+
 <script>
-  (function () {
-    const STK_KEY = "tricale_stock_v1";
-    const HIST_KEY = "tricale_histo_v1";
-    let lignesFacture = [];
+(() => {
+  const KEY_DB = "tricale_pro_gh_db";
+  // Même sel que dans ton générateur privé admin-generateur-cle.html
+  const SECRET_HMAC = "CHANGE_MOI_PAR_TON_SEL_PRIVE_2026";
+  const JOURS_ESSAI = 3;
+  let deferredPrompt = null;
 
-    function lire(k, def) {
-      try { return JSON.parse(localStorage.getItem(k) || JSON.stringify(def)); } catch (_e) { return def; }
-    }
-    function ecrire(k, v) { localStorage.setItem(k, JSON.stringify(v)); }
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    document.getElementById("btnInstallPwa").style.display = "inline-block";
+  });
 
-    function ajouterHisto(type, ref, val) {
-      const h = lire(HIST_KEY, []);
-      h.unshift({ date: new Date().toISOString().slice(0, 10), type, ref, val });
-      ecrire(HIST_KEY, h.slice(0, 200));
-      rendreHisto();
-    }
+  window.installerPwa = async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    document.getElementById("btnInstallPwa").style.display = "none";
+  };
 
-    function rendreHisto() {
-      const body = document.getElementById("tableHistoriqueBody");
-      if (!body) return;
-      const h = lire(HIST_KEY, []);
-      body.innerHTML = h.map((r) => `<tr><td>${r.date}</td><td>${r.type}</td><td>${r.ref}</td><td>${r.val}</td></tr>`).join("");
-    }
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+  }
 
-    function rendreStock() {
-      const items = lire(STK_KEY, []);
-      const alertes = items.filter((i) => Number(i.qte) <= Number(i.seuil));
-      const zone = document.getElementById("zoneAlertesStock");
-      if (zone) {
-        zone.innerHTML = alertes.length
-          ? `<div class="alert-box alert-danger">⚠️ Alerte stock bas : ${alertes.map((a) => `${a.nom} (${a.qte})`).join(", ")}</div>`
-          : "";
-      }
-      const body = document.getElementById("tableStockBody");
-      if (body) {
-        body.innerHTML = items.map((i, idx) => {
-          const bas = Number(i.qte) <= Number(i.seuil);
-          return `<tr><td>${i.nom}</td><td>${i.qte} ${i.unite}</td><td>${i.seuil}</td><td>${bas ? "⚠️ Bas" : "✅ OK"}</td><td><button class="btn-sm btn-danger" onclick="supprimerStock(${idx})">✕</button></td></tr>`;
-        }).join("");
-      }
-    }
+  const todayISO = () => new Date().toISOString().slice(0, 10);
 
-    window.supprimerStock = function (idx) {
-      const items = lire(STK_KEY, []);
-      items.splice(idx, 1);
-      ecrire(STK_KEY, items);
-      rendreStock();
+  const DB = (() => {
+    const def = {
+      installDate: todayISO(),
+      lastSeen: todayISO(),
+      clockTampered: false,
+      licenses: [],
+      x: 4,
+      startYear: new Date().getFullYear(),
+      tp: [{ date: todayISO(), lib: "Exemple : Laitue (lot)", qte: 50, pau: 300, pvu: 500 }],
+      tr: [{ date: todayISO(), lib: "Exemple : Téléphone Samsung", qte: 10, pau: 60000, pvu: 90000 }]
     };
-
-    window.afficherInfosAbonnement = function () {
-      const lic = (typeof DB !== "undefined" && DB.licencesValidees && DB.licencesValidees.slice(-1)[0]) || null;
-      alert(lic ? `Licence : ${lic.cle}\nOffre : ${lic.nomOffre}\nExpire le : ${lic.expiration}` : "Aucune licence enregistrée.");
-    };
-
-    window.exporterSauvegardeLocale = function () {
-      const dump = {
-        db: typeof DB !== "undefined" ? DB : null,
-        stock: lire(STK_KEY, []),
-        histo: lire(HIST_KEY, [])
-      };
-      const blob = new Blob([JSON.stringify(dump, null, 2)], { type: "application/json" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = `tricale_backup_${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-    };
-
-    function rendreFacture() {
-      const taux = Number(document.getElementById("facTva")?.value || 0);
-      const totalHT = lignesFacture.reduce((s, l) => s + l.qte * l.pu, 0);
-      const tva = Math.round(totalHT * (taux / 100));
-      const ttc = totalHT + tva;
-      const f = (n) => `${Math.round(n).toLocaleString("fr-FR")} FCFA`;
-
-      document.getElementById("prevFacNum").textContent = `N° ${document.getElementById("facNumero").value || ""}`;
-      document.getElementById("prevClientNom").textContent = document.getElementById("facClientNom").value || "—";
-      document.getElementById("prevClientContact").textContent = document.getElementById("facClientContact").value || "—";
-      document.getElementById("prevFacLignes").innerHTML = lignesFacture.map((l) =>
-        `<tr><td>${l.desc}</td><td>${l.qte}</td><td>${f(l.pu)}</td><td>${f(l.qte * l.pu)}</td></tr>`
-      ).join("");
-      document.getElementById("prevTauxTva").textContent = taux;
-      document.getElementById("prevTotalHT").textContent = f(totalHT);
-      document.getElementById("prevMontantTva").textContent = f(tva);
-      document.getElementById("prevTotalTTC").textContent = f(ttc);
-    }
-
-    document.addEventListener("DOMContentLoaded", () => {
-      document.querySelectorAll(".nav-tab").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          document.querySelectorAll(".nav-tab").forEach((b) => b.classList.remove("active"));
-          document.querySelectorAll(".view-section").forEach((s) => s.classList.remove("active"));
-          btn.classList.add("active");
-          document.getElementById(`view-${btn.dataset.view}`)?.classList.add("active");
-        });
-      });
-
-      document.getElementById("btnAjouterStock")?.addEventListener("click", () => {
-        const nom = (document.getElementById("stkNom").value || "").trim();
-        if (!nom) return;
-        const items = lire(STK_KEY, []);
-        items.push({
-          nom,
-          prix: Number(document.getElementById("stkPrix").value || 0),
-          qte: Number(document.getElementById("stkQte").value || 0),
-          seuil: Number(document.getElementById("stkSeuilAlerte").value || 0),
-          unite: (document.getElementById("stkUnite").value || "unités").trim()
-        });
-        ecrire(STK_KEY, items);
-        rendreStock();
-        ajouterHisto("Stock", nom, `${items[items.length - 1].qte} ${items[items.length - 1].unite}`);
-      });
-
-      document.getElementById("btnAjouterLigneFacture")?.addEventListener("click", () => {
-        const desc = (document.getElementById("facLigneDesc").value || "").trim();
-        const qte = Number(document.getElementById("facLigneQte").value || 1);
-        const pu = Number(document.getElementById("facLignePU").value || 0);
-        if (!desc) return;
-        lignesFacture.push({ desc, qte, pu });
-        rendreFacture();
-      });
-
-      document.getElementById("btnResetFacture")?.addEventListener("click", () => {
-        lignesFacture = [];
-        rendreFacture();
-      });
-
-      const fiscalBox = document.getElementById("contenuFiscalPays");
-      if (fiscalBox) {
-        fiscalBox.innerHTML = "<p style='color:var(--text-muted)'>Régime SYSCOHADA / DGI : conservez vos factures et exports JSON mensuels pour votre déclaration annuelle.</p>";
-      }
-      const kitBox = document.getElementById("contenuKitFormation");
-      if (kitBox) {
-        kitBox.innerHTML = "<div class='card'><strong>1. Génération</strong><br>Générez la clé avec <code>py prive/generateur_vendeur.py</code>.</div><div class='card'><strong>2. Activation</strong><br>Collez la clé dans l'écran d'accueil.</div>";
-      }
-
-      rendreStock();
-      rendreHisto();
-      rendreFacture();
-    });
+    try { return Object.assign({}, def, JSON.parse(localStorage.getItem(KEY_DB) || "{}")); }
+    catch { return def; }
   })();
+
+  const saveDB = () => localStorage.setItem(KEY_DB, JSON.stringify(DB));
+
+  function checkClock() {
+    const t = todayISO();
+    if (t < DB.lastSeen) DB.clockTampered = true;
+    else if (t > DB.lastSeen) DB.lastSeen = t;
+    saveDB();
+  }
+
+  function trialInfo() {
+    const diff = Math.floor((new Date(todayISO() + "T00:00:00") - new Date(DB.installDate + "T00:00:00")) / 86400000);
+    const active = !DB.clockTampered && diff >= 0 && diff < JOURS_ESSAI;
+    return { active, remaining: active ? JOURS_ESSAI - diff : 0 };
+  }
+
+  async function hmac12(message) {
+    const enc = new TextEncoder();
+    const key = await crypto.subtle.importKey("raw", enc.encode(SECRET_HMAC), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    const buf = await crypto.subtle.sign("HMAC", key, enc.encode(message));
+    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("").toUpperCase().slice(0, 12);
+  }
+
+  async function verifierCle(cle) {
+    const m = /^TRICALE-(PROSPERITE|REMBOURSEMENT|TOUT)-(PROMO3M|STD1000)-(\d{8})-([A-F0-9]{12})$/.exec((cle || "").trim().toUpperCase());
+    if (!m) return { ok: false, reason: "Format de clé invalide." };
+    const [, mod, palier, expStr, sig] = m;
+    const expISO = `${expStr.slice(0,4)}-${expStr.slice(4,6)}-${expStr.slice(6,8)}`;
+    if (todayISO() > expISO) return { ok: false, reason: `Clé expirée le ${expISO}.` };
+    if (sig !== await hmac12(`${mod}|${palier}|${expStr}`)) return { ok: false, reason: "Clé non reconnue." };
+    return { ok: true, mod, palier, expISO, cle: m[0] };
+  }
+
+  function droits() {
+    const t = todayISO();
+    const tr = trialInfo();
+    const mods = new Set();
+    for (const l of DB.licenses || []) {
+      if (l.expISO && t <= l.expISO) {
+        if (l.mod === "TOUT") { mods.add("PROSPERITE"); mods.add("REMBOURSEMENT"); mods.add("ALL"); }
+        else mods.add(l.mod);
+      }
+    }
+    return { trialActive: tr.active, trialRemaining: tr.remaining, tp: tr.active || mods.has("PROSPERITE"), tr: mods.has("REMBOURSEMENT"), extras: mods.has("ALL") };
+  }
+
+  const canOpen = (v) => {
+    const d = droits();
+    if (v === "prosperite") return d.tp;
+    if (v === "remboursement") return d.tr;
+    return d.extras;
+  };
+
+  const fmtFcfa = (n) => `${Math.round(n).toLocaleString("fr-FR")} FCFA`;
+  const fmtInt = (n) => Math.round(n).toLocaleString("fr-FR");
+
+  function calcTP(r) {
+    const q = Number(r.qte || 0), pau = Number(r.pau || 0), pvu = Number(r.pvu || 0);
+    const rb = q * pvu, dep = q * pau, bb = rb - dep;
+    const sf = (bb * 0.30) / 3, e = sf, c = sf;
+    const bn = bb - (sf + e + c);
+    const pv = bn * 0.06 * Number(DB.x || 4);
+    const ft = bn - pv;
+    return { an: r.date ? String(r.date).slice(0, 4) : "", rb, dep, bb, sf, e, c, bn, pv, ft };
+  }
+
+  function calcTR(r) {
+    const q = Number(r.qte || 0), pau = Number(r.pau || 0), pvu = Number(r.pvu || 0);
+    const rb = q * pvu, dep = q * pau, bb = rb - dep;
+    const rdM = (bb * 0.30) * (2 / 3), rdA = rdM * 12;
+    const sf = ((bb * 0.30) * (1 / 3)) / 3, e = sf, c = sf;
+    const bn = bb - (rdM + sf + e + c);
+    const pv = bn * 0.06 * Number(DB.x || 4);
+    const ft = bn - pv;
+    return { an: r.date ? String(r.date).slice(0, 4) : "", rb, dep, bb, rdM, rdA, sf, e, c, bn, pv, ft };
+  }
+
+  function renderAll() {
+    const d = droits();
+    document.getElementById("badgeStatut").textContent = d.extras ? "Pack Complet Actif" : (d.trialActive ? `Essai Prospérité : ${d.trialRemaining}j` : "Essai expiré");
+    document.getElementById("tpLocked").style.display = d.tp ? "none" : "block";
+    document.getElementById("tpSheet").style.display = d.tp ? "block" : "none";
+    document.getElementById("trLocked").style.display = d.tr ? "none" : "block";
+    document.getElementById("trSheet").style.display = d.tr ? "block" : "none";
+
+    document.querySelectorAll(".nav-tab").forEach(btn => btn.classList.toggle("locked", !canOpen(btn.dataset.view)));
+
+    document.getElementById("paramX").value = DB.x;
+    document.getElementById("paramAnnee").value = DB.startYear;
+    document.getElementById("paramStatut").textContent = Number(DB.x) > 16 ? "ALERTE : X > 16" : "OK — Configuration valide";
+    document.getElementById("paramLicTp").textContent = d.tp ? (d.trialActive ? `Essai (${d.trialRemaining}j)` : "Actif") : "Expiré";
+    document.getElementById("paramLicTr").textContent = d.tr ? "Actif" : "Verrouillé";
+
+    let tq = 0, trb = 0, tdep = 0, tbb = 0, tsf = 0, te = 0, tc = 0, tbn = 0, tpv = 0, tft = 0;
+    document.getElementById("bodyTP").innerHTML = DB.tp.map((r, i) => {
+      const m = calcTP(r);
+      tq += Number(r.qte || 0); trb += m.rb; tdep += m.dep; tbb += m.bb; tsf += m.sf; te += m.e; tc += m.c; tbn += m.bn; tpv += m.pv; tft += m.ft;
+      return `<tr>
+        <td class="cell-input center"><input type="date" value="${r.date || ""}" onchange="majCell('tp',${i},'date',this.value)" /></td>
+        <td class="center">${m.an}</td>
+        <td class="cell-input"><input value="${r.lib || ""}" onchange="majCell('tp',${i},'lib',this.value)" /></td>
+        <td class="cell-input num"><input type="number" value="${r.qte ?? 0}" onchange="majCell('tp',${i},'qte',this.value)" /></td>
+        <td class="cell-input num"><input type="number" value="${r.pau ?? 0}" onchange="majCell('tp',${i},'pau',this.value)" /></td>
+        <td class="cell-input num"><input type="number" value="${r.pvu ?? 0}" onchange="majCell('tp',${i},'pvu',this.value)" /></td>
+        <td class="num">${fmtFcfa(m.rb)}</td><td class="num">${fmtFcfa(m.dep)}</td><td class="num">${fmtFcfa(m.bb)}</td>
+        <td class="num">${fmtFcfa(m.sf)}</td><td class="num">${fmtFcfa(m.e)}</td><td class="num">${fmtFcfa(m.c)}</td>
+        <td class="num">${fmtFcfa(m.bn)}</td><td class="num">${fmtFcfa(m.pv)}</td><td class="num">${fmtFcfa(m.ft)}</td>
+      </tr>`;
+    }).join("");
+    tpTotQte.textContent = fmtInt(tq); tpTotRb.textContent = fmtFcfa(trb); tpTotDep.textContent = fmtFcfa(tdep);
+    tpTotBb.textContent = fmtFcfa(tbb); tpTotSf.textContent = fmtFcfa(tsf); tpTotE.textContent = fmtFcfa(te);
+    tpTotC.textContent = fmtFcfa(tc); tpTotBn.textContent = fmtFcfa(tbn); tpTotPv.textContent = fmtFcfa(tpv); tpTotFt.textContent = fmtFcfa(tft);
+
+    let rq = 0, rrb = 0, rdep = 0, rbb = 0, rrdm = 0, rrda = 0, rsf = 0, re = 0, rc = 0, rbn = 0, rpv = 0, rft = 0;
+    document.getElementById("bodyTR").innerHTML = DB.tr.map((r, i) => {
+      const m = calcTR(r);
+      rq += Number(r.qte || 0); rrb += m.rb; rdep += m.dep; rbb += m.bb; rrdm += m.rdM; rrda += m.rdA; rsf += m.sf; re += m.e; rc += m.c; rbn += m.bn; rpv += m.pv; rft += m.ft;
+      return `<tr>
+        <td class="cell-input center"><input type="date" value="${r.date || ""}" onchange="majCell('tr',${i},'date',this.value)" /></td>
+        <td class="center">${m.an}</td>
+        <td class="cell-input"><input value="${r.lib || ""}" onchange="majCell('tr',${i},'lib',this.value)" /></td>
+        <td class="cell-input num"><input type="number" value="${r.qte ?? 0}" onchange="majCell('tr',${i},'qte',this.value)" /></td>
+        <td class="cell-input num"><input type="number" value="${r.pau ?? 0}" onchange="majCell('tr',${i},'pau',this.value)" /></td>
+        <td class="cell-input num"><input type="number" value="${r.pvu ?? 0}" onchange="majCell('tr',${i},'pvu',this.value)" /></td>
+        <td class="num">${fmtFcfa(m.rb)}</td><td class="num">${fmtFcfa(m.dep)}</td><td class="num">${fmtFcfa(m.bb)}</td>
+        <td class="num">${fmtFcfa(m.rdM)}</td><td class="num">${fmtFcfa(m.rdA)}</td>
+        <td class="num">${fmtFcfa(m.sf)}</td><td class="num">${fmtFcfa(m.e)}</td><td class="num">${fmtFcfa(m.c)}</td>
+        <td class="num">${fmtFcfa(m.bn)}</td><td class="num">${fmtFcfa(m.pv)}</td><td class="num">${fmtFcfa(m.ft)}</td>
+      </tr>`;
+    }).join("");
+    trTotQte.textContent = fmtInt(rq); trTotRb.textContent = fmtFcfa(rrb); trTotDep.textContent = fmtFcfa(rdep);
+    trTotBb.textContent = fmtFcfa(rbb); trTotRdM.textContent = fmtFcfa(rrdm); trTotRdA.textContent = fmtFcfa(rrda);
+    trTotSf.textContent = fmtFcfa(rsf); trTotE.textContent = fmtFcfa(re); trTotC.textContent = fmtFcfa(rc);
+    trTotBn.textContent = fmtFcfa(rbn); trTotPv.textContent = fmtFcfa(rpv); trTotFt.textContent = fmtFcfa(rft);
+
+    const rowsHist = [];
+    for (let k = 0; k < 10; k++) {
+      const yr = String(Number(DB.startYear) + k);
+      let sRb = 0, sDep = 0, sBb = 0, sRd = 0, sSf = 0, sE = 0, sC = 0, sBn = 0, sPv = 0, sFt = 0;
+      DB.tp.forEach(r => { const m = calcTP(r); if (m.an === yr) { sRb += m.rb; sDep += m.dep; sBb += m.bb; sSf += m.sf; sE += m.e; sC += m.c; sBn += m.bn; sPv += m.pv; sFt += m.ft; } });
+      DB.tr.forEach(r => { const m = calcTR(r); if (m.an === yr) { sRb += m.rb; sDep += m.dep; sBb += m.bb; sRd += m.rdM; sSf += m.sf; sE += m.e; sC += m.c; sBn += m.bn; sPv += m.pv; sFt += m.ft; } });
+      rowsHist.push(`<tr>
+        <td class="center"><strong>${yr}</strong></td>
+        <td class="num">${fmtFcfa(sRb)}</td><td class="num">${fmtFcfa(sDep)}</td><td class="num">${fmtFcfa(sBb)}</td>
+        <td class="num">${fmtFcfa(sRd)}</td><td class="num">${fmtFcfa(sSf)}</td><td class="num">${fmtFcfa(sE)}</td>
+        <td class="num">${fmtFcfa(sC)}</td><td class="num">${fmtFcfa(sBn)}</td><td class="num">${fmtFcfa(sPv)}</td><td class="num">${fmtFcfa(sFt)}</td>
+      </tr>`);
+    }
+    document.getElementById("bodyHist").innerHTML = rowsHist.join("");
+  }
+
+  window.majCell = (sheet, idx, field, val) => {
+    DB[sheet][idx][field] = (field === "qte" || field === "pau" || field === "pvu") ? Number(val || 0) : val;
+    saveDB(); renderAll();
+  };
+  window.ajouterLigne = (sheet) => { DB[sheet].push({ date: todayISO(), lib: "", qte: 1, pau: 0, pvu: 0 }); saveDB(); renderAll(); };
+  window.majParam = () => { DB.x = Number(document.getElementById("paramX").value || 4); DB.startYear = Number(document.getElementById("paramAnnee").value || new Date().getFullYear()); saveDB(); renderAll(); };
+  window.ouvrirPaywall = () => { document.getElementById("msgCle").textContent = ""; document.getElementById("paywallModal").classList.add("open"); };
+  window.fermerPaywall = () => document.getElementById("paywallModal").classList.remove("open");
+  window.activerCle = async () => {
+    const res = await verifierCle(document.getElementById("inputCle").value);
+    const msg = document.getElementById("msgCle");
+    if (!res.ok) { msg.className = "err"; msg.textContent = res.reason; return; }
+    if (!DB.licenses.some(x => x.cle === res.cle)) { DB.licenses.push(res); saveDB(); }
+    msg.className = "ok"; msg.textContent = `Activé jusqu'au ${res.expISO}.`;
+    renderAll();
+  };
+  window.afficherPaiements = () => alert("MTN +229 01 97 32 49 71 • MOOV 01 60 99 12 14 • CELTIIS 01 47 49 72 52 • ECOBANK 0021543592\n400 FCFA/mois (3 mois), puis 1 000 FCFA.");
+
+  document.querySelectorAll(".nav-tab").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const v = btn.dataset.view;
+      if (!canOpen(v)) { ouvrirPaywall(); return; }
+      document.querySelectorAll(".nav-tab").forEach(b => b.classList.remove("active"));
+      document.querySelectorAll(".view-section").forEach(s => s.classList.remove("active"));
+      btn.classList.add("active");
+      document.getElementById(`view-${v}`)?.classList.add("active");
+    });
+  });
+
+  checkClock();
+  renderAll();
+})();
 </script>
 </body>
 </html>

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <title>Admin — Générateur de Clés TriCale Pro</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #0f172a; color: #f8fafc; padding: 24px; }
+    .box { max-width: 560px; margin: 0 auto; background: #1e293b; padding: 20px; border-radius: 10px; }
+    label { display: block; margin-top: 12px; font-size: 0.9rem; color: #cbd5e1; }
+    input, select, button { width: 100%; padding: 10px; margin-top: 6px; border-radius: 6px; border: 1px solid #475569; }
+    input, select { background: #0f172a; color: #fff; }
+    button { background: #10b981; color: #064e3b; font-weight: 700; cursor: pointer; }
+    .out { margin-top: 14px; padding: 12px; background: #0f172a; border-radius: 6px; font-family: Consolas, monospace; word-break: break-all; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h2>Générateur de Clés (Usage Privé)</h2>
+    <label>Sel HMAC (identique à index.html)</label>
+    <input id="secret" value="CHANGE_MOI_PAR_TON_SEL_PRIVE_2026" />
+    <label>Module</label>
+    <select id="mod">
+      <option value="PROSPERITE">PROSPERITE</option>
+      <option value="REMBOURSEMENT">REMBOURSEMENT</option>
+      <option value="TOUT">TOUT</option>
+    </select>
+    <label>Palier</label>
+    <select id="palier">
+      <option value="PROMO3M">PROMO3M (400 FCFA/mois × 3 mois)</option>
+      <option value="STD1000">STD1000 (1 000 FCFA)</option>
+    </select>
+    <label>Durée (jours)</label>
+    <input id="jours" type="number" value="90" min="1" />
+    <button onclick="gen()">Générer la clé à envoyer</button>
+    <div id="out" class="out"></div>
+  </div>
+  <script>
+    async function gen() {
+      const secret = document.getElementById("secret").value;
+      const mod = document.getElementById("mod").value;
+      const palier = document.getElementById("palier").value;
+      const jours = Number(document.getElementById("jours").value || 90);
+      const d = new Date(); d.setDate(d.getDate() + jours);
+      const exp = d.toISOString().slice(0, 10).replace(/-/g, "");
+      const payload = `${mod}|${palier}|${exp}`;
+      const enc = new TextEncoder();
+      const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+      const buf = await crypto.subtle.sign("HMAC", key, enc.encode(payload));
+      const sig = Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("").toUpperCase().slice(0, 12);
+      document.getElementById("out").textContent = `TRICALE-${mod}-${palier}-${exp}-${sig}`;
+    }
+  </script>
+</body>
+</html>
