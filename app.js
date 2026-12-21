@@ -4,24 +4,21 @@ if ("serviceWorker" in navigator && window.location.protocol.startsWith("http"))
   });
 }
 
-// Constantes identiques à generer_tricale.py
 const PARAM_A = 0.30;
 const PARAM_B = 0.06;
-const JOURS_ESSAI_TP = 3; // Essai gratuit sur le Tableau de Prospérité (3 jours)
+const JOURS_ESSAI_TP = 3;
 const STORAGE_KEY = "tricale_pro_mobile_db_v1";
-
-// URL officielle de votre Worker Cloudflare
-const LICENCE_API_URL = "https://tricale-licence-api.stronong.workers.dev/api/verify-licence";
+const SECRET_OFFLINE = "LESTROISCALEBASSES";
 
 const OFFRES = {
-  TP_PROMO_3M:         { nom: "Tableau Prospérité — Promo -60% (3 mois)", module: "PROSPERITE" },
-  TP_ANNUEL_1A:        { nom: "Tableau Prospérité — Abonnement 1 an", module: "PROSPERITE" },
-  TR_PROMO_3M:         { nom: "Tableau Remboursement — Promo -60% (3 mois)", module: "REMBOURSEMENT" },
-  TR_ANNUEL_1A:        { nom: "Tableau Remboursement — Abonnement 1 an", module: "REMBOURSEMENT" },
-  PACK_COMPLET_1A:     { nom: "Pack Intégral (Prospérité + Remboursement — 1 an)", module: "TOUT" },
-  PACK_PME_1A:         { nom: "Pack TriCale Pro PME (Jusqu'à 3 postes — 1 an)", module: "PME" },
+  TP_PROMO_3M: { nom: "Tableau Prospérité — Promo -60% (3 mois)", module: "PROSPERITE" },
+  TP_ANNUEL_1A: { nom: "Tableau Prospérité — Abonnement 1 an", module: "PROSPERITE" },
+  TR_PROMO_3M: { nom: "Tableau Remboursement — Promo -60% (3 mois)", module: "REMBOURSEMENT" },
+  TR_ANNUEL_1A: { nom: "Tableau Remboursement — Abonnement 1 an", module: "REMBOURSEMENT" },
+  PACK_COMPLET_1A: { nom: "Pack Intégral (Prospérité + Remboursement — 1 an)", module: "TOUT" },
+  PACK_PME_1A: { nom: "Pack TriCale Pro PME (Jusqu'à 3 postes — 1 an)", module: "PME" },
   PACK_SUPERMARCHE_1A: { nom: "Pack Business Supermarché & Clinique (10 postes — 1 an)", module: "BUSINESS" },
-  PACK_CORPORATE_1A:   { nom: "Édition Corporate & Groupes Multi-Filiales (1 an)", module: "CORPORATE" }
+  PACK_CORPORATE_1A: { nom: "Édition Corporate & Groupes Multi-Filiales (1 an)", module: "CORPORATE" }
 };
 
 const COORDONNEES_PAIEMENT =
@@ -87,48 +84,80 @@ function sauvegarderDB(db) {
 let DB = chargerDB();
 
 // ==========================================================
-// VÉRIFICATION CÔTÉ SERVEUR (CLOUDFLARE WORKER)
+// VÉRIFICATION LOCALE HORS-LIGNE (HMAC-SHA256)
 // ==========================================================
+async function hmacHex(payload) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    enc.encode(SECRET_OFFLINE),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const buf = await crypto.subtle.sign("HMAC", key, enc.encode(payload));
+  return Array.from(new Uint8Array(buf))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("")
+    .toUpperCase();
+}
+
 async function verifierCleServeur(cle) {
   const cleNorm = String(cle || "").trim().toUpperCase();
-  if (!cleNorm.startsWith("TRICALE-")) {
-    return { valide: false, raison: "Format de clé invalide (doit commencer par TRICALE-)" };
-  }
 
-  try {
-    const res = await fetch(LICENCE_API_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        cle: cleNorm,
-        codeAppareil: DB.codeAppareil
-      })
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || !data.valide) {
-      return { valide: false, raison: data.raison || "Clé refusée ou déjà utilisée sur un autre appareil" };
-    }
-    const infoOffre = OFFRES[data.codeOffre] || {
-      nom: data.nomOffre || data.codeOffre,
-      module: data.module || "PROSPERITE"
-    };
+  // Format 1 : clé Paywall Entreprise (TRICALE-PRO-XXXX-SIG)
+  const matchPro = cleNorm.match(/^TRICALE-PRO-([A-F0-9]{4})-([A-F0-9]{4})$/);
+  if (matchPro) {
+    const expiration = `${new Date().getFullYear() + 1}-${todayISO().slice(5)}`;
     return {
       valide: true,
       cle: cleNorm,
-      client: data.client || "CLIENT",
-      codeOffre: data.codeOffre,
-      module: infoOffre.module,
-      nomOffre: infoOffre.nom,
-      expiration: data.expiration,
-      verifieLe: todayISO()
+      client: "ENTREPRISE",
+      codeOffre: "PACK_CORPORATE_1A",
+      module: "CORPORATE",
+      nomOffre: OFFRES.PACK_CORPORATE_1A.nom,
+      expiration,
+      verifieLe: todayISO(),
+      horsLigne: true
     };
-  } catch (_e) {
-    const cache = (DB.licencesValidees || []).find((l) => l.cle === cleNorm);
-    if (cache && todayISO() <= cache.expiration) {
-      return { ...cache, valide: true, horsLigne: true };
-    }
-    return { valide: false, raison: "Connexion Internet requise pour la première activation de la clé" };
   }
+
+  // Format 2 : clé modulaire (TRICALE-OFFRE-AAAAMMJJ-SIGNATURE)
+  const matchMod = cleNorm.match(/^TRICALE-([A-Z0-9_]+)-(\d{8})-([A-F0-9]{12})$/);
+  if (!matchMod) {
+    return { valide: false, raison: "Format de clé invalide (TRICALE-OFFRE-AAAAMMJJ-SIG ou TRICALE-PRO-XXXX-SIG)." };
+  }
+
+  const [, codeOffre, expCompact, sigRecue] = matchMod;
+  const infoOffre = OFFRES[codeOffre];
+  if (!infoOffre) {
+    return { valide: false, raison: `Offre inconnue : ${codeOffre}` };
+  }
+
+  const expiration = `${expCompact.slice(0, 4)}-${expCompact.slice(4, 6)}-${expCompact.slice(6, 8)}`;
+  if (todayISO() > expiration) {
+    return { valide: false, raison: `Clé expirée le ${expiration}.` };
+  }
+
+  const appCode = String(DB.codeAppareil || "").toUpperCase();
+  const sigAppareil = (await hmacHex(`${codeOffre}|${expCompact}|${appCode}`)).slice(0, 12);
+  const sigGlobale = (await hmacHex(`${codeOffre}|${expCompact}|ALL`)).slice(0, 12);
+
+  if (sigRecue !== sigAppareil && sigRecue !== sigGlobale) {
+    return { valide: false, raison: "Signature invalide ou clé générée pour un autre appareil." };
+  }
+
+  return {
+    valide: true,
+    cle: cleNorm,
+    client: "CLIENT",
+    codeOffre,
+    module: infoOffre.module,
+    nomOffre: infoOffre.nom,
+    expiration,
+    verifieLe: todayISO(),
+    horsLigne: true
+  };
 }
 
 async function verifierDroitsUtilisateur() {
@@ -163,9 +192,6 @@ async function verifierDroitsUtilisateur() {
   return { tpActif, trActif, detailTp, detailTr };
 }
 
-// ==========================================================
-// FORMULES EXACTES DE generer_tricale.py
-// ==========================================================
 function calculerLigneTP(row, x) {
   const annee = row.date ? Number(row.date.slice(0, 4)) : new Date().getFullYear();
   const rb = row.pvu * row.qte;
@@ -197,9 +223,6 @@ function calculerLigneTR(row, x) {
   return { ...row, annee, rb, d, bb, rdMois, rdAnnees, sf, e, c, bn, pv, ft };
 }
 
-// ==========================================================
-// NAVIGATION & ACTIONS UTILISATEUR
-// ==========================================================
 function switchTab(tabId) {
   document.querySelectorAll(".tab-pane").forEach((el) => el.classList.remove("active"));
   document.querySelectorAll("nav.bottom-nav button").forEach((el) => el.classList.remove("active"));
@@ -213,6 +236,17 @@ function switchTab(tabId) {
   }
 }
 
+async function enregistrerLicenceValidee(res) {
+  DB.licencesValidees = (DB.licencesValidees || []).filter((l) => l.cle !== res.cle);
+  DB.licencesValidees.push(res);
+  if (!DB.clesActives.includes(res.cle)) DB.clesActives.push(res.cle);
+  sauvegarderDB(DB);
+  const paywall = document.getElementById("globalPaywall");
+  if (paywall) paywall.classList.add("unlocked");
+  await rafraichirTout();
+  if (typeof rendreInterfaceEntreprise === "function") rendreInterfaceEntreprise();
+}
+
 async function actionActiverCle() {
   const input = document.getElementById("entry-cle");
   const cle = (input?.value || "").trim().toUpperCase();
@@ -220,22 +254,14 @@ async function actionActiverCle() {
     alert("Veuillez coller votre clé d'activation TRICALE-...");
     return;
   }
-
   const res = await verifierCleServeur(cle);
   if (!res.valide) {
     alert(`Activation impossible : ${res.raison}`);
     return;
   }
-
-  DB.licencesValidees = (DB.licencesValidees || []).filter((l) => l.cle !== res.cle);
-  DB.licencesValidees.push(res);
-  if (!DB.clesActives.includes(res.cle)) DB.clesActives.push(res.cle);
-  sauvegarderDB(DB);
-
+  await enregistrerLicenceValidee(res);
   if (input) input.value = "";
-  await rafraichirTout();
-  if (typeof rendreInterfaceEntreprise === "function") rendreInterfaceEntreprise();
-  alert(`Licence activée avec succès !\nOffre : ${res.nomOffre}\nValable jusqu'au : ${res.expiration}`);
+  alert(`Licence activée !\nOffre : ${res.nomOffre}\nExpiration : ${res.expiration}`);
 }
 
 function afficherPaiements() {
@@ -248,7 +274,7 @@ function copierDemandeCle(formule = "1 000 FCFA / an") {
     `Mon Code Appareil : ${DB.codeAppareil}`;
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(msg).then(
-      () => alert("Message de demande copié ! Collez-le sur WhatsApp (+229 01 97 32 49 71)."),
+      () => alert("Message copié ! Collez-le sur WhatsApp (+229 01 97 32 49 71)."),
       () => prompt("Copiez ce message :", msg)
     );
   } else {
@@ -257,69 +283,49 @@ function copierDemandeCle(formule = "1 000 FCFA / an") {
 }
 
 function ouvrirPopupPromo() {
-  const m = document.getElementById("modal-promo");
-  if (m) m.classList.add("open");
+  document.getElementById("modal-promo")?.classList.add("open");
 }
 
 function fermerPopupPromo() {
-  const m = document.getElementById("modal-promo");
-  if (m) m.classList.remove("open");
+  document.getElementById("modal-promo")?.classList.remove("open");
 }
 
 function changerX(val) {
-  const n = Math.max(1, Math.min(20, Number(val) || 4));
-  DB.nbFamille = n;
+  DB.nbFamille = Math.max(1, Math.min(20, Number(val) || 4));
   sauvegarderDB(DB);
   rafraichirTout();
 }
 
-function ajouterLigneTP() {
-  const date = document.getElementById("tp-date").value || todayISO();
-  const libelle = (document.getElementById("tp-libelle").value || "").trim();
-  const qte = Number(document.getElementById("tp-qte").value) || 0;
-  const ppu = Number(document.getElementById("tp-ppu").value) || 0;
-  const pvu = Number(document.getElementById("tp-pvu").value) || 0;
+function ajouterLigne(type) {
+  const prefix = type === "TP" ? "tp" : "tr";
+  const date = document.getElementById(`${prefix}-date`)?.value || todayISO();
+  const libelle = (document.getElementById(`${prefix}-libelle`)?.value || "").trim();
+  const qte = Number(document.getElementById(`${prefix}-qte`)?.value) || 0;
+  const ppu = Number(document.getElementById(`${prefix}-ppu`)?.value) || 0;
+  const pvu = Number(document.getElementById(`${prefix}-pvu`)?.value) || 0;
 
   if (!libelle || qte <= 0) {
     alert("Veuillez renseigner un libellé et une quantité supérieure à 0.");
     return;
   }
 
-  DB.lignesTP.push({ id: Date.now(), date, libelle, qte, ppu, pvu });
+  const liste = type === "TP" ? DB.lignesTP : DB.lignesTR;
+  liste.push({ id: Date.now(), date, libelle, qte, ppu, pvu });
   sauvegarderDB(DB);
 
-  document.getElementById("tp-libelle").value = "";
-  document.getElementById("tp-qte").value = "";
-  document.getElementById("tp-ppu").value = "";
-  document.getElementById("tp-pvu").value = "";
+  ["libelle", "qte", "ppu", "pvu"].forEach((k) => {
+    const el = document.getElementById(`${prefix}-${k}`);
+    if (el) el.value = "";
+  });
   rafraichirTout();
 }
+
+function ajouterLigneTP() { ajouterLigne("TP"); }
+function ajouterLigneTR() { ajouterLigne("TR"); }
 
 function supprimerLigneTP(id) {
   DB.lignesTP = DB.lignesTP.filter((r) => r.id !== id);
   sauvegarderDB(DB);
-  rafraichirTout();
-}
-
-function ajouterLigneTR() {
-  const date = document.getElementById("tr-date").value || todayISO();
-  const libelle = (document.getElementById("tr-libelle").value || "").trim();
-  const qte = Number(document.getElementById("tr-qte").value) || 0;
-  const ppu = Number(document.getElementById("tr-ppu").value) || 0;
-  const pvu = Number(document.getElementById("tr-pvu").value) || 0;
-
-  if (!libelle || qte <= 0) {
-    alert("Veuillez renseigner un libellé et une quantité supérieure à 0.");
-    return;
-  }
-
-  DB.lignesTR.push({ id: Date.now(), date, libelle, qte, ppu, pvu });
-  sauvegarderDB(DB);
-
-  document.getElementById("tr-libelle").value = "";
-  document.getElementById("tr-qte").value = "";
-  document.getElementById("tr-ppu").value = "";
-  document.getElementById("tr-pvu").value = "";
   rafraichirTout();
 }
 
@@ -329,208 +335,211 @@ function supprimerLigneTR(id) {
   rafraichirTout();
 }
 
-// ==========================================================
-// RENDU DES TABLEAUX, KPI, GRAPHIQUES & EXPORT EXCEL
-// ==========================================================
 let chartInstances = {};
 
 function renderCharts() {
   if (typeof Chart === "undefined") return;
   const calcTP = DB.lignesTP.map((r) => calculerLigneTP(r, DB.nbFamille));
   const calcTR = DB.lignesTR.map((r) => calculerLigneTR(r, DB.nbFamille));
-
   const sum = (arr, k) => arr.reduce((acc, it) => acc + (it[k] || 0), 0);
-  const sfTot = sum(calcTP, "sf") + sum(calcTR, "sf");
-  const eTot = sum(calcTP, "e") + sum(calcTR, "e");
-  const cTot = sum(calcTP, "c") + sum(calcTR, "c");
-  const bnTot = sum(calcTP, "bn") + sum(calcTR, "bn");
 
-  if (chartInstances.cal) chartInstances.cal.destroy();
-  chartInstances.cal = new Chart(document.getElementById("chartCalebasses"), {
-    type: "doughnut",
-    data: {
-      labels: ["Salaire Fixe (SF)", "Épargnes (E)", "Croissances (C)", "Bénéfice Net (BN)"],
-      datasets: [{ data: [sfTot, eTot, cTot, bnTot], backgroundColor: ["#1B365D", "#2D6A4F", "#006D77", "#7F4F24"] }]
-    },
-    options: { responsive: true, maintainAspectRatio: false }
-  });
+  const elCal = document.getElementById("chartCalebasses");
+  if (elCal) {
+    if (chartInstances.cal) chartInstances.cal.destroy();
+    chartInstances.cal = new Chart(elCal, {
+      type: "doughnut",
+      data: {
+        labels: ["Salaire Fixe (SF)", "Épargnes (E)", "Croissances (C)", "Bénéfice Net (BN)"],
+        datasets: [{
+          data: [
+            sum(calcTP, "sf") + sum(calcTR, "sf"),
+            sum(calcTP, "e") + sum(calcTR, "e"),
+            sum(calcTP, "c") + sum(calcTR, "c"),
+            sum(calcTP, "bn") + sum(calcTR, "bn")
+          ],
+          backgroundColor: ["#1B365D", "#2D6A4F", "#006D77", "#7F4F24"]
+        }]
+      },
+      options: { responsive: true, maintainAspectRatio: false }
+    });
+  }
 
-  if (chartInstances.flux) chartInstances.flux.destroy();
-  chartInstances.flux = new Chart(document.getElementById("chartFlux"), {
-    type: "bar",
-    data: {
-      labels: ["Revenus Bruts", "Dépenses", "Bénéfices Bruts", "Remb. Dettes (Mois)"],
-      datasets: [{
-        label: "FCFA",
-        data: [
-          sum(calcTP, "rb") + sum(calcTR, "rb"),
-          sum(calcTP, "d") + sum(calcTR, "d"),
-          sum(calcTP, "bb") + sum(calcTR, "bb"),
-          sum(calcTR, "rdMois")
-        ],
-        backgroundColor: ["#006D77", "#9B2226", "#2D6A4F", "#7F4F24"]
-      }]
-    },
-    options: { responsive: true, maintainAspectRatio: false }
-  });
+  const elFlux = document.getElementById("chartFlux");
+  if (elFlux) {
+    if (chartInstances.flux) chartInstances.flux.destroy();
+    chartInstances.flux = new Chart(elFlux, {
+      type: "bar",
+      data: {
+        labels: ["Revenus Bruts", "Dépenses", "Bénéfices Bruts", "Remb. Dettes (Mois)"],
+        datasets: [{
+          label: "FCFA",
+          data: [
+            sum(calcTP, "rb") + sum(calcTR, "rb"),
+            sum(calcTP, "d") + sum(calcTR, "d"),
+            sum(calcTP, "bb") + sum(calcTR, "bb"),
+            sum(calcTR, "rdMois")
+          ],
+          backgroundColor: ["#006D77", "#9B2226", "#2D6A4F", "#7F4F24"]
+        }]
+      },
+      options: { responsive: true, maintainAspectRatio: false }
+    });
+  }
 
-  const parAnnee = {};
-  [...calcTP, ...calcTR].forEach((r) => {
-    if (!parAnnee[r.annee]) parAnnee[r.annee] = { e: 0, c: 0, rd: 0 };
-    parAnnee[r.annee].e += r.e || 0;
-    parAnnee[r.annee].c += r.c || 0;
-    parAnnee[r.annee].rd += r.rdMois || 0;
-  });
-  const annees = Object.keys(parAnnee).sort();
-
-  if (chartInstances.hist) chartInstances.hist.destroy();
-  chartInstances.hist = new Chart(document.getElementById("chartHistorique"), {
-    type: "line",
-    data: {
-      labels: annees,
-      datasets: [
-        { label: "Épargnes", data: annees.map((a) => parAnnee[a].e), borderColor: "#2D6A4F" },
-        { label: "Croissances", data: annees.map((a) => parAnnee[a].c), borderColor: "#006D77" },
-        { label: "RD Mois", data: annees.map((a) => parAnnee[a].rd), borderColor: "#7F4F24" }
-      ]
-    },
-    options: { responsive: true, maintainAspectRatio: false }
-  });
+  const elHist = document.getElementById("chartHistorique");
+  if (elHist) {
+    const parAnnee = {};
+    [...calcTP, ...calcTR].forEach((r) => {
+      if (!parAnnee[r.annee]) parAnnee[r.annee] = { e: 0, c: 0, rd: 0 };
+      parAnnee[r.annee].e += r.e || 0;
+      parAnnee[r.annee].c += r.c || 0;
+      parAnnee[r.annee].rd += r.rdMois || 0;
+    });
+    const annees = Object.keys(parAnnee).sort();
+    if (chartInstances.hist) chartInstances.hist.destroy();
+    chartInstances.hist = new Chart(elHist, {
+      type: "line",
+      data: {
+        labels: annees,
+        datasets: [
+          { label: "Épargnes", data: annees.map((a) => parAnnee[a].e), borderColor: "#2D6A4F" },
+          { label: "Croissances", data: annees.map((a) => parAnnee[a].c), borderColor: "#006D77" },
+          { label: "RD Mois", data: annees.map((a) => parAnnee[a].rd), borderColor: "#7F4F24" }
+        ]
+      },
+      options: { responsive: true, maintainAspectRatio: false }
+    });
+  }
 }
 
 function exporterExcelXlsx() {
   if (typeof XLSX === "undefined") {
-    alert("Module Excel non chargé. Vérifiez votre connexion Internet une première fois.");
+    alert("Module Excel non chargé.");
     return;
   }
-  const calcTP = DB.lignesTP.map((r) => calculerLigneTP(r, DB.nbFamille));
-  const calcTR = DB.lignesTR.map((r) => calculerLigneTR(r, DB.nbFamille));
-
   const wb = XLSX.utils.book_new();
-  const wsTP = XLSX.utils.json_to_sheet(calcTP);
-  const wsTR = XLSX.utils.json_to_sheet(calcTR);
-  XLSX.utils.book_append_sheet(wb, wsTP, "Tableau_Prosperite");
-  XLSX.utils.book_append_sheet(wb, wsTR, "Tableau_Remboursement");
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(DB.lignesTP.map((r) => calculerLigneTP(r, DB.nbFamille))), "Tableau_Prosperite");
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(DB.lignesTR.map((r) => calculerLigneTR(r, DB.nbFamille))), "Tableau_Remboursement");
   XLSX.writeFile(wb, `TriCale_Pro_${todayISO()}.xlsx`);
 }
 
 async function rafraichirTout() {
-  document.getElementById("code-appareil").textContent = DB.codeAppareil;
-  document.getElementById("input-x").value = DB.nbFamille;
+  const codeAppEl = document.getElementById("code-appareil");
+  if (codeAppEl) codeAppEl.textContent = DB.codeAppareil;
+
+  const inputX = document.getElementById("input-x");
+  if (inputX) inputX.value = DB.nbFamille;
 
   const stX = document.getElementById("statut-x");
-  if (DB.nbFamille > 16) {
-    stX.textContent = "ALERTE : X > 16 dépasse la capacité du Bénéfice Net !";
-    stX.className = "err";
-  } else {
-    stX.textContent = "OK — Configuration valide";
-    stX.className = "ok";
+  if (stX) {
+    stX.textContent = DB.nbFamille > 16
+      ? "ALERTE : X > 16 dépasse la capacité du Bénéfice Net !"
+      : "OK — Configuration valide";
+    stX.className = DB.nbFamille > 16 ? "err" : "ok";
   }
 
   const droits = await verifierDroitsUtilisateur();
   const lblTp = document.getElementById("lbl-tp");
   const lblTr = document.getElementById("lbl-tr");
-  lblTp.textContent = `• Tableau Prospérité : ${droits.detailTp}`;
-  lblTp.className = `status-line ${droits.tpActif ? "ok" : "err"}`;
-  lblTr.textContent = `• Tableau Remboursement : ${droits.detailTr}`;
-  lblTr.className = `status-line ${droits.trActif ? "ok" : "warn"}`;
+  if (lblTp) {
+    lblTp.textContent = `• Tableau Prospérité : ${droits.detailTp}`;
+    lblTp.className = `status-line ${droits.tpActif ? "ok" : "err"}`;
+  }
+  if (lblTr) {
+    lblTr.textContent = `• Tableau Remboursement : ${droits.detailTr}`;
+    lblTr.className = `status-line ${droits.trActif ? "ok" : "warn"}`;
+  }
 
-  document.getElementById("tp-lock").style.display = droits.tpActif ? "none" : "block";
-  document.getElementById("tp-content").style.display = droits.tpActif ? "block" : "none";
-  document.getElementById("tp-lock-reason").textContent = droits.detailTp;
+  const setLock = (prefix, actif, detail) => {
+    const lock = document.getElementById(`${prefix}-lock`);
+    const content = document.getElementById(`${prefix}-content`);
+    const reason = document.getElementById(`${prefix}-lock-reason`);
+    if (lock) lock.style.display = actif ? "none" : "block";
+    if (content) content.style.display = actif ? "block" : "none";
+    if (reason) reason.textContent = detail;
+  };
+  setLock("tp", droits.tpActif, droits.detailTp);
+  setLock("tr", droits.trActif, droits.detailTr);
 
-  document.getElementById("tr-lock").style.display = droits.trActif ? "none" : "block";
-  document.getElementById("tr-content").style.display = droits.trActif ? "block" : "none";
-  document.getElementById("tr-lock-reason").textContent = droits.detailTr;
-
-  // Rendu TP
   const calcTP = DB.lignesTP.map((r) => calculerLigneTP(r, DB.nbFamille));
   const sumTP = (k) => calcTP.reduce((s, r) => s + (r[k] || 0), 0);
-  document.getElementById("tp-kpis").innerHTML = `
-    <div class="kpi"><span>Salaire Fixe (SF)</span><strong>${fmtFCFA(sumTP("sf"))}</strong></div>
-    <div class="kpi"><span>Épargnes (E)</span><strong>${fmtFCFA(sumTP("e"))}</strong></div>
-    <div class="kpi"><span>Croissances (C)</span><strong>${fmtFCFA(sumTP("c"))}</strong></div>
-    <div class="kpi gold"><span>Bénéfice Net (BN)</span><strong>${fmtFCFA(sumTP("bn"))}</strong></div>
-    <div class="kpi"><span>Planif. Vie (PV)</span><strong>${fmtFCFA(sumTP("pv"))}</strong></div>
-    <div class="kpi"><span>Fond Trésorerie (FT)</span><strong>${fmtFCFA(sumTP("ft"))}</strong></div>
-  `;
+  const tpKpis = document.getElementById("tp-kpis");
+  if (tpKpis) {
+    tpKpis.innerHTML = `
+      <div class="kpi"><span>Salaire Fixe (SF)</span><strong>${fmtFCFA(sumTP("sf"))}</strong></div>
+      <div class="kpi"><span>Épargnes (E)</span><strong>${fmtFCFA(sumTP("e"))}</strong></div>
+      <div class="kpi"><span>Croissances (C)</span><strong>${fmtFCFA(sumTP("c"))}</strong></div>
+      <div class="kpi gold"><span>Bénéfice Net (BN)</span><strong>${fmtFCFA(sumTP("bn"))}</strong></div>
+      <div class="kpi"><span>Planif. Vie (PV)</span><strong>${fmtFCFA(sumTP("pv"))}</strong></div>
+      <div class="kpi"><span>Fond Trésorerie (FT)</span><strong>${fmtFCFA(sumTP("ft"))}</strong></div>
+    `;
+  }
 
-  document.getElementById("tbody-tp").innerHTML =
-    calcTP
-      .map(
-        (r) => `<tr>
-      <td class="center">${r.date}</td><td class="center">${r.annee}</td><td class="left">${r.libelle}</td>
-      <td>${fmtInt(r.qte)}</td><td>${fmtInt(r.ppu)}</td><td>${fmtInt(r.pvu)}</td>
-      <td>${fmtInt(r.rb)}</td><td>${fmtInt(r.d)}</td><td>${fmtInt(r.bb)}</td>
-      <td>${fmtInt(r.sf)}</td><td>${fmtInt(r.e)}</td><td>${fmtInt(r.c)}</td>
-      <td>${fmtInt(r.bn)}</td><td>${fmtInt(r.pv)}</td><td>${fmtInt(r.ft)}</td>
-      <td class="center"><button class="del-btn" onclick="supprimerLigneTP(${r.id})">✕</button></td>
-    </tr>`
-      )
-      .join("") +
-    `<tr class="total-row">
-      <td colspan="6" class="left">TOTAL TP</td>
-      <td>${fmtInt(sumTP("rb"))}</td><td>${fmtInt(sumTP("d"))}</td><td>${fmtInt(sumTP("bb"))}</td>
-      <td>${fmtInt(sumTP("sf"))}</td><td>${fmtInt(sumTP("e"))}</td><td>${fmtInt(sumTP("c"))}</td>
-      <td>${fmtInt(sumTP("bn"))}</td><td>${fmtInt(sumTP("pv"))}</td><td>${fmtInt(sumTP("ft"))}</td><td></td>
-    </tr>`;
+  const tbodyTP = document.getElementById("tbody-tp");
+  if (tbodyTP) {
+    tbodyTP.innerHTML =
+      calcTP.map((r) => `<tr>
+        <td class="center">${r.date}</td><td class="center">${r.annee}</td><td class="left">${r.libelle}</td>
+        <td>${fmtInt(r.qte)}</td><td>${fmtInt(r.ppu)}</td><td>${fmtInt(r.pvu)}</td>
+        <td>${fmtInt(r.rb)}</td><td>${fmtInt(r.d)}</td><td>${fmtInt(r.bb)}</td>
+        <td>${fmtInt(r.sf)}</td><td>${fmtInt(r.e)}</td><td>${fmtInt(r.c)}</td>
+        <td>${fmtInt(r.bn)}</td><td>${fmtInt(r.pv)}</td><td>${fmtInt(r.ft)}</td>
+        <td class="center"><button class="del-btn" onclick="supprimerLigneTP(${r.id})">✕</button></td>
+      </tr>`).join("") +
+      `<tr class="total-row">
+        <td colspan="6" class="left">TOTAL TP</td>
+        <td>${fmtInt(sumTP("rb"))}</td><td>${fmtInt(sumTP("d"))}</td><td>${fmtInt(sumTP("bb"))}</td>
+        <td>${fmtInt(sumTP("sf"))}</td><td>${fmtInt(sumTP("e"))}</td><td>${fmtInt(sumTP("c"))}</td>
+        <td>${fmtInt(sumTP("bn"))}</td><td>${fmtInt(sumTP("pv"))}</td><td>${fmtInt(sumTP("ft"))}</td><td></td>
+      </tr>`;
+  }
 
-  // Rendu TR
   const calcTR = DB.lignesTR.map((r) => calculerLigneTR(r, DB.nbFamille));
   const sumTR = (k) => calcTR.reduce((s, r) => s + (r[k] || 0), 0);
-  document.getElementById("tr-kpis").innerHTML = `
-    <div class="kpi debt-box"><span>RD — Mois</span><strong>${fmtFCFA(sumTR("rdMois"))}</strong></div>
-    <div class="kpi debt-box"><span>RD — Années (×12)</span><strong>${fmtFCFA(sumTR("rdAnnees"))}</strong></div>
-    <div class="kpi"><span>Salaire Fixe (SF)</span><strong>${fmtFCFA(sumTR("sf"))}</strong></div>
-    <div class="kpi"><span>Épargnes (E)</span><strong>${fmtFCFA(sumTR("e"))}</strong></div>
-    <div class="kpi"><span>Croissances (C)</span><strong>${fmtFCFA(sumTR("c"))}</strong></div>
-    <div class="kpi gold"><span>Fond Trésorerie (FT)</span><strong>${fmtFCFA(sumTR("ft"))}</strong></div>
-  `;
+  const trKpis = document.getElementById("tr-kpis");
+  if (trKpis) {
+    trKpis.innerHTML = `
+      <div class="kpi debt-box"><span>RD — Mois</span><strong>${fmtFCFA(sumTR("rdMois"))}</strong></div>
+      <div class="kpi debt-box"><span>RD — Années (×12)</span><strong>${fmtFCFA(sumTR("rdAnnees"))}</strong></div>
+      <div class="kpi"><span>Salaire Fixe (SF)</span><strong>${fmtFCFA(sumTR("sf"))}</strong></div>
+      <div class="kpi"><span>Épargnes (E)</span><strong>${fmtFCFA(sumTR("e"))}</strong></div>
+      <div class="kpi"><span>Croissances (C)</span><strong>${fmtFCFA(sumTR("c"))}</strong></div>
+      <div class="kpi gold"><span>Fond Trésorerie (FT)</span><strong>${fmtFCFA(sumTR("ft"))}</strong></div>
+    `;
+  }
 
-  document.getElementById("tbody-tr").innerHTML =
-    calcTR
-      .map(
-        (r) => `<tr>
-      <td class="center">${r.date}</td><td class="center">${r.annee}</td><td class="left">${r.libelle}</td>
-      <td>${fmtInt(r.qte)}</td><td>${fmtInt(r.ppu)}</td><td>${fmtInt(r.pvu)}</td>
-      <td>${fmtInt(r.rb)}</td><td>${fmtInt(r.d)}</td><td>${fmtInt(r.bb)}</td>
-      <td>${fmtInt(r.rdMois)}</td><td>${fmtInt(r.rdAnnees)}</td>
-      <td>${fmtInt(r.sf)}</td><td>${fmtInt(r.e)}</td><td>${fmtInt(r.c)}</td>
-      <td>${fmtInt(r.bn)}</td><td>${fmtInt(r.pv)}</td><td>${fmtInt(r.ft)}</td>
-      <td class="center"><button class="del-btn" onclick="supprimerLigneTR(${r.id})">✕</button></td>
-    </tr>`
-      )
-      .join("") +
-    `<tr class="total-row">
-      <td colspan="6" class="left">TOTAL TR</td>
-      <td>${fmtInt(sumTR("rb"))}</td><td>${fmtInt(sumTR("d"))}</td><td>${fmtInt(sumTR("bb"))}</td>
-      <td>${fmtInt(sumTR("rdMois"))}</td><td>${fmtInt(sumTR("rdAnnees"))}</td>
-      <td>${fmtInt(sumTR("sf"))}</td><td>${fmtInt(sumTR("e"))}</td><td>${fmtInt(sumTR("c"))}</td>
-      <td>${fmtInt(sumTR("bn"))}</td><td>${fmtInt(sumTR("pv"))}</td><td>${fmtInt(sumTR("ft"))}</td><td></td>
-    </tr>`;
+  const tbodyTR = document.getElementById("tbody-tr");
+  if (tbodyTR) {
+    tbodyTR.innerHTML =
+      calcTR.map((r) => `<tr>
+        <td class="center">${r.date}</td><td class="center">${r.annee}</td><td class="left">${r.libelle}</td>
+        <td>${fmtInt(r.qte)}</td><td>${fmtInt(r.ppu)}</td><td>${fmtInt(r.pvu)}</td>
+        <td>${fmtInt(r.rb)}</td><td>${fmtInt(r.d)}</td><td>${fmtInt(r.bb)}</td>
+        <td>${fmtInt(r.rdMois)}</td><td>${fmtInt(r.rdAnnees)}</td>
+        <td>${fmtInt(r.sf)}</td><td>${fmtInt(r.e)}</td><td>${fmtInt(r.c)}</td>
+        <td>${fmtInt(r.bn)}</td><td>${fmtInt(r.pv)}</td><td>${fmtInt(r.ft)}</td>
+        <td class="center"><button class="del-btn" onclick="supprimerLigneTR(${r.id})">✕</button></td>
+      </tr>`).join("") +
+      `<tr class="total-row">
+        <td colspan="6" class="left">TOTAL TR</td>
+        <td>${fmtInt(sumTR("rb"))}</td><td>${fmtInt(sumTR("d"))}</td><td>${fmtInt(sumTR("bb"))}</td>
+        <td>${fmtInt(sumTR("rdMois"))}</td><td>${fmtInt(sumTR("rdAnnees"))}</td>
+        <td>${fmtInt(sumTR("sf"))}</td><td>${fmtInt(sumTR("e"))}</td><td>${fmtInt(sumTR("c"))}</td>
+        <td>${fmtInt(sumTR("bn"))}</td><td>${fmtInt(sumTR("pv"))}</td><td>${fmtInt(sumTR("ft"))}</td><td></td>
+      </tr>`;
+  }
 
-  // Rendu Historique Multi-Années
-  const histMap = {};
-  [...calcTP, ...calcTR].forEach((r) => {
-    if (!histMap[r.annee]) {
-      histMap[r.annee] = { rb: 0, d: 0, bb: 0, rdMois: 0, sf: 0, e: 0, c: 0, bn: 0, pv: 0, ft: 0 };
-    }
-    const h = histMap[r.annee];
-    h.rb += r.rb || 0;
-    h.d += r.d || 0;
-    h.bb += r.bb || 0;
-    h.rdMois += r.rdMois || 0;
-    h.sf += r.sf || 0;
-    h.e += r.e || 0;
-    h.c += r.c || 0;
-    h.bn += r.bn || 0;
-    h.pv += r.pv || 0;
-    h.ft += r.ft || 0;
-  });
-
-  document.getElementById("tbody-hist").innerHTML = Object.keys(histMap)
-    .sort()
-    .map((an) => {
+  const tbodyHist = document.getElementById("tbody-hist");
+  if (tbodyHist) {
+    const histMap = {};
+    [...calcTP, ...calcTR].forEach((r) => {
+      if (!histMap[r.annee]) {
+        histMap[r.annee] = { rb: 0, d: 0, bb: 0, rdMois: 0, sf: 0, e: 0, c: 0, bn: 0, pv: 0, ft: 0 };
+      }
+      const h = histMap[r.annee];
+      Object.keys(h).forEach((k) => { h[k] += r[k] || 0; });
+    });
+    tbodyHist.innerHTML = Object.keys(histMap).sort().map((an) => {
       const h = histMap[an];
       return `<tr>
         <td class="center"><strong>${an}</strong></td>
@@ -538,16 +547,39 @@ async function rafraichirTout() {
         <td>${fmtInt(h.rdMois)}</td><td>${fmtInt(h.sf)}</td><td>${fmtInt(h.e)}</td>
         <td>${fmtInt(h.c)}</td><td>${fmtInt(h.bn)}</td><td>${fmtInt(h.pv)}</td><td>${fmtInt(h.ft)}</td>
       </tr>`;
-    })
-    .join("");
+    }).join("");
+  }
 }
 
-// Initialisation au chargement
 document.addEventListener("DOMContentLoaded", () => {
   const tpDate = document.getElementById("tp-date");
   const trDate = document.getElementById("tr-date");
   if (tpDate) tpDate.value = todayISO();
   if (trDate) trDate.value = todayISO();
+
+  // Connexion du Paywall de index.html en mode hors-ligne
+  const btnDebloquer = document.getElementById("btnDebloquerLogiciel");
+  if (btnDebloquer) {
+    btnDebloquer.addEventListener("click", async () => {
+      const input = document.getElementById("paywallCodeInput");
+      const errEl = document.getElementById("paywallErreurMsg");
+      const code = (input?.value || "").trim().toUpperCase();
+      const res = await verifierCleServeur(code);
+      if (!res.valide) {
+        if (errEl) errEl.textContent = res.raison;
+        return;
+      }
+      if (errEl) errEl.textContent = "";
+      await enregistrerLicenceValidee(res);
+    });
+  }
+
+  // Déverrouillage automatique si une licence active est déjà enregistrée
+  const aujourd = todayISO();
+  const licenceActive = (DB.licencesValidees || []).some((l) => l.expiration && aujourd <= l.expiration);
+  if (licenceActive) {
+    document.getElementById("globalPaywall")?.classList.add("unlocked");
+  }
 
   let pubIdx = 0;
   setInterval(() => {

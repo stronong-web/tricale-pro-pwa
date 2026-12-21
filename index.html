@@ -2,566 +2,656 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-  <meta name="theme-color" content="#1B365D" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>TriCale Pro — Suite Complète Entrepôt, Facturation & Gestion</title>
   <link rel="manifest" href="manifest.json" />
-  <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>TriCale Pro — Mobile Hors Ligne</title>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
     :root {
-      --navy: #1B365D;
-      --teal: #006D77;
-      --debt: #7F4F24;
-      --hist: #2D6A4F;
-      --gold: #FFE66D;
-      --bg: #F4F6F9;
-      --notice: #EDF6F9;
-      --total: #E2ECE9;
-      --input-bg: #FFFDF0;
-      --danger: #9B2226;
-      --border: #D0D7DE;
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #334155;
+      --border: #334155;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --primary: #3b82f6;
+      --accent: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --radius: 10px;
     }
-    * { box-sizing: border-box; font-family: Calibri, system-ui, -apple-system, sans-serif; }
-    body { margin: 0; background: var(--bg); color: #111; padding-bottom: 112px; }
 
-    /* En-tête identique à app.py */
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    #globalPaywall {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at top, #1e293b 0%, #090d16 100%);
+      z-index: 9999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      overflow-y: auto;
+    }
+    #globalPaywall.unlocked { display: none; }
+
+    .paywall-card {
+      background: var(--surface);
+      border: 1px solid rgba(59, 130, 246, 0.4);
+      border-radius: 16px;
+      max-width: 780px;
+      width: 100%;
+      padding: 28px;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.7);
+    }
+    .promo-ribbon {
+      display: inline-block;
+      background: rgba(16, 185, 129, 0.15);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      font-weight: 800;
+      font-size: 0.8rem;
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    .price-hero {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      margin: 10px 0 16px;
+      flex-wrap: wrap;
+    }
+    .price-hero .now { font-size: 2.2rem; font-weight: 900; color: #fff; }
+    .price-hero .old { font-size: 1.1rem; text-decoration: line-through; color: var(--text-muted); }
+    .price-hero .period { font-size: 0.9rem; color: #34d399; font-weight: 600; }
+
+    .included-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 8px;
+      background: var(--bg);
+      padding: 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      margin-bottom: 18px;
+      font-size: 0.85rem;
+    }
+
     header {
-      background: var(--navy);
-      color: #fff;
-      text-align: center;
-      padding: 14px 12px 12px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
       position: sticky;
       top: 0;
-      z-index: 20;
-      box-shadow: 0 2px 8px rgba(0,0,0,.15);
+      z-index: 50;
     }
-    header h1 { margin: 0; font-size: 1.45rem; letter-spacing: .5px; }
-    header p { margin: 3px 0 0; font-size: .82rem; color: #DCE6F1; }
-
-    main { max-width: 760px; margin: 0 auto; padding: 12px; }
-    .tab-pane { display: none; }
-    .tab-pane.active { display: block; }
-
-    /* Cadres style LabelFrame Windows */
-    .frame {
-      background: #fff;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px 14px;
-      margin-bottom: 12px;
-      box-shadow: 0 1px 4px rgba(0,0,0,.04);
-    }
-    .frame-title {
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand h1 { font-size: 1.15rem; font-weight: 800; }
+    .badge-abo {
+      font-size: 0.75rem;
       font-weight: 700;
-      font-size: .95rem;
-      color: var(--navy);
-      margin: 0 0 8px;
-      padding-bottom: 5px;
-      border-bottom: 1px solid #EEF2F6;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.15);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      cursor: pointer;
+    }
+
+    .nav-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      background: var(--bg);
+      padding: 4px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+    }
+    .nav-tab {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      padding: 7px 12px;
+      border-radius: 7px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .nav-tab:hover { color: #fff; }
+    .nav-tab.active { background: var(--primary); color: #fff; }
+
+    button {
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      cursor: pointer;
+    }
+    button:hover { filter: brightness(1.1); }
+    .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .btn-success { background: var(--accent); border-color: var(--accent); color: #064e3b; }
+    .btn-warning { background: var(--warning); border-color: var(--warning); color: #451a03; }
+    .btn-danger { background: rgba(239, 68, 68, 0.15); border-color: var(--danger); color: #fca5a5; }
+    .btn-sm { padding: 5px 10px; font-size: 0.78rem; }
+
+    input, select, textarea {
+      width: 100%;
+      padding: 8px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.88rem;
+    }
+    label { display: block; font-size: 0.78rem; color: var(--text-muted); margin-bottom: 4px; font-weight: 500; }
+
+    main { max-width: 1380px; margin: 0 auto; padding: 18px; }
+    .view-section { display: none; }
+    .view-section.active { display: block; }
+
+    .grid-2 { display: grid; grid-template-columns: 390px 1fr; gap: 18px; align-items: start; }
+    .grid-equal { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
+    @media (max-width: 920px) { .grid-2, .grid-equal { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .card-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 8px;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
     }
+    .card-title { font-size: 0.98rem; font-weight: 700; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+    .form-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .form-group { margin-bottom: 10px; }
 
-    .status-line { font-size: .88rem; font-weight: 700; margin: 5px 0; }
-    .ok { color: var(--hist); }
-    .warn { color: var(--debt); }
-    .err { color: var(--danger); }
-
-    .device-row {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 8px;
-    }
-    .code-badge {
-      font-family: Consolas, monospace;
-      font-weight: 700;
-      background: var(--notice);
-      color: var(--navy);
-      padding: 5px 10px;
-      border-radius: 6px;
-      border: 1px solid #B8D8E0;
-    }
-
-    .btn-row { display: flex; flex-wrap: wrap; gap: 6px; }
-    button {
-      border: none;
-      border-radius: 7px;
-      padding: 9px 12px;
-      font-size: .88rem;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .btn-teal { background: var(--teal); color: #fff; }
-    .btn-navy { background: var(--navy); color: #fff; }
-    .btn-debt { background: var(--debt); color: var(--gold); }
-    .btn-hist { background: var(--hist); color: #fff; }
-    .btn-light { background: #E9EEF5; color: var(--navy); }
-    .btn-full { width: 100%; padding: 12px; font-size: .96rem; }
-
-    input, select {
-      width: 100%;
-      padding: 9px 10px;
-      border: 1px solid #BFC8D2;
-      border-radius: 7px;
-      font-size: .92rem;
-      background: var(--input-bg);
-    }
-    .input-group { display: flex; gap: 8px; }
-    .input-group input { flex: 1; font-family: Consolas, monospace; }
-
-    .form-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 8px;
-      margin-bottom: 10px;
-    }
-    .form-grid .full { grid-column: 1 / -1; }
-    label { display: block; font-size: .8rem; font-weight: 700; color: var(--navy); margin-bottom: 3px; }
-
-    /* Cartes KPI / Calebasses */
     .kpi-grid {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 7px;
-      margin-bottom: 10px;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
     }
-    .kpi {
-      background: var(--notice);
-      border: 1px solid #CBE3EA;
-      border-radius: 8px;
-      padding: 8px;
-      text-align: center;
-    }
-    .kpi.gold { background: #FFF8DC; border-color: #E6C85C; }
-    .kpi.debt-box { background: #FBF1E8; border-color: #DFC2A8; }
-    .kpi span { display: block; font-size: .74rem; color: #334155; font-weight: 700; }
-    .kpi strong { display: block; font-size: .92rem; color: var(--navy); margin-top: 2px; }
-
-    /* Tableaux horizontaux défilables comme Excel */
-    .table-wrap {
-      overflow-x: auto;
+    .kpi-box {
+      background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 8px;
-      background: #fff;
-    }
-    table { width: 100%; border-collapse: collapse; font-size: .8rem; white-space: nowrap; }
-    th { background: var(--teal); color: #fff; padding: 8px 9px; text-align: center; }
-    th.debt-h { background: var(--debt); }
-    th.hist-h { background: var(--hist); }
-    td { padding: 7px 9px; border-bottom: 1px solid #E5E9F0; text-align: right; }
-    td.left { text-align: left; }
-    td.center { text-align: center; }
-    tr.total-row { background: var(--total); font-weight: 700; }
-    .del-btn { background: #FEE2E2; color: var(--danger); padding: 4px 8px; font-size: .78rem; }
-
-    /* Graphiques */
-    .chart-box { position: relative; height: 245px; width: 100%; margin-top: 6px; }
-
-    /* Bandeau publicitaire rotatif en bas (comme app.py) */
-    .promo-bar {
-      position: fixed;
-      bottom: 58px;
-      left: 0;
-      right: 0;
-      background: var(--debt);
-      color: var(--gold);
-      font-size: .78rem;
-      font-weight: 700;
-      text-align: center;
-      padding: 7px 10px;
-      z-index: 25;
-      cursor: pointer;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    /* Barre d'onglets mobile */
-    nav.bottom-nav {
-      position: fixed;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      height: 58px;
-      background: #fff;
-      border-top: 1px solid var(--border);
-      display: grid;
-      grid-template-columns: repeat(6, 1fr);
-      z-index: 30;
-    }
-    nav.bottom-nav button {
-      background: transparent;
-      color: #475569;
-      border-radius: 0;
-      padding: 6px 2px;
-      font-size: .72rem;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 2px;
-    }
-    nav.bottom-nav button.active {
-      color: var(--teal);
-      border-top: 3px solid var(--teal);
-      background: #F0F9FA;
-    }
-    nav.bottom-nav button span.ico { font-size: 1.1rem; }
-
-    /* Modal Offre Remboursement (promo.py) */
-    .modal-backdrop {
-      display: none;
-      position: fixed;
-      inset: 0;
-      background: rgba(0,0,0,.55);
-      z-index: 50;
-      align-items: center;
-      justify-content: center;
+      border-radius: var(--radius);
       padding: 14px;
     }
-    .modal-backdrop.open { display: flex; }
-    .modal-card {
-      background: #FFFDF5;
-      border-radius: 12px;
-      max-width: 500px;
-      width: 100%;
-      overflow: hidden;
-      box-shadow: 0 10px 30px rgba(0,0,0,.25);
-    }
-    .modal-banner { background: var(--debt); color: #fff; padding: 14px; text-align: center; }
-    .modal-banner h3 { margin: 0; color: var(--gold); font-size: 1.02rem; }
-    .modal-banner p { margin: 4px 0 0; font-size: .82rem; font-style: italic; }
-    .modal-body { padding: 14px; font-size: .86rem; }
-    .modal-list { background: #fff; border: 1px solid #DDD; border-radius: 8px; padding: 10px 12px; margin: 8px 0; }
-    .modal-list div { margin: 5px 0; color: var(--navy); }
-    .pay-box { background: var(--notice); color: var(--teal); font-weight: 700; padding: 8px; border-radius: 7px; font-size: .8rem; margin-bottom: 12px; }
+    .kpi-label { font-size: 0.72rem; color: var(--text-muted); text-transform: uppercase; }
+    .kpi-val { font-size: 1.35rem; font-weight: 800; margin-top: 3px; }
+    .kpi-sub { font-size: 0.75rem; color: var(--accent); margin-top: 2px; }
 
-    .lock-screen {
-      background: #fff;
-      border: 2px solid var(--debt);
-      border-radius: 10px;
-      padding: 16px;
-      text-align: center;
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase; }
+
+    .alert-box {
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      margin-bottom: 10px;
+      border: 1px solid;
     }
-    .lock-screen h3 { margin-top: 0; color: var(--debt); }
+    .alert-danger { background: rgba(239, 68, 68, 0.14); border-color: var(--danger); color: #fecaca; }
+    .alert-ok { background: rgba(16, 185, 129, 0.14); border-color: var(--accent); color: #a7f3d0; }
+
+    .canvas-wrap {
+      background: #0b1120;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px;
+      text-align: center;
+      overflow-x: auto;
+    }
+    canvas { max-width: 100%; height: auto; }
+
+    @media print {
+      body * { visibility: hidden; }
+      #zoneImpressionFacture, #zoneImpressionFacture * { visibility: visible; }
+      #zoneImpressionFacture {
+        position: fixed;
+        inset: 0;
+        background: #fff !important;
+        color: #000 !important;
+        padding: 24px;
+      }
+    }
   </style>
 </head>
 <body>
-  <header>
-    <h1>TRICALE PRO</h1>
-    <p>Tableaux de Prospérité & Remboursement • 100 % Hors Ligne</p>
-  </header>
 
-  <main>
-    <!-- ONGLET 1 : ACCUEIL & LICENCE (identique à app.py) -->
-    <section id="tab-accueil" class="tab-pane active">
-      <div class="frame">
-        <div class="frame-title">Statut de vos modules</div>
-        <div id="lbl-tp" class="status-line"></div>
-        <div id="lbl-tr" class="status-line"></div>
+<div id="globalPaywall">
+  <div class="paywall-card">
+    <span class="promo-ribbon">🔥 OFFRE DE LANCEMENT — -55 % DE RÉDUCTION</span>
+    <h1 style="font-size: 1.6rem; margin-bottom: 6px;">Accès Annuel Intégral — TriCale Pro</h1>
+    <p id="paywallSubMsg" style="color: var(--text-muted); font-size: 0.92rem;">
+      L’accès au logiciel nécessite un abonnement annuel actif. Entrez votre clé générée en local
+      (<strong>TRICALE-OFFRE-AAAAMMJJ-SIG</strong> ou <strong>TRICALE-PRO-XXXX-SIG</strong>).
+    </p>
+
+    <div class="price-hero">
+      <span class="now">60 000 FCFA</span>
+      <span class="old">133 500 FCFA</span>
+      <span class="period">/ an (Tous les outils inclus)</span>
+    </div>
+
+    <div class="included-grid">
+      <div>✅ Calepinage palettes & conteneurs</div>
+      <div>✅ Gestion entrepôt & alertes de stock</div>
+      <div>✅ Facturation client PDF immédiate</div>
+      <div>✅ Historique complet par Mois & Année</div>
+      <div>✅ Paliers fiscaux & bilan par pays</div>
+      <div>✅ Kit de formation intégré</div>
+    </div>
+
+    <div style="background: var(--bg); padding: 16px; border-radius: 10px; border: 1px solid var(--border);">
+      <label for="paywallCodeInput" style="color: #fff; font-size: 0.88rem;">
+        🔑 Clé d'activation :
+      </label>
+      <div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;">
+        <input type="text" id="paywallCodeInput" placeholder="Ex: TRICALE-PACK_CORPORATE_1A-20271221-XXXXXXXXXXXX" style="flex:1; min-width:220px; text-transform:uppercase;" />
+        <button class="btn-success" id="btnDebloquerLogiciel">Débloquer le logiciel</button>
       </div>
+      <p id="paywallErreurMsg" style="color: #fca5a5; font-size: 0.84rem; margin-top: 8px;"></p>
+    </div>
 
-      <div class="frame">
-        <div class="frame-title">Paiement & réception de clé</div>
-        <div class="device-row">
-          <span style="font-size:.88rem;">Votre Code Appareil :</span>
-          <span id="code-appareil" class="code-badge">TC-00000000</span>
-        </div>
-        <div class="btn-row">
-          <button class="btn-light" onclick="afficherPaiements()">Voir paiements</button>
-          <button class="btn-light" onclick="copierDemandeCle()">Copier demande WhatsApp</button>
-          <button class="btn-debt" onclick="ouvrirPopupPromo()">Offre Remboursement</button>
-        </div>
-      </div>
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-top:16px; flex-wrap:wrap; gap:10px;">
+      <span style="font-size: 0.8rem; color: var(--text-muted);">
+        Besoin d'une clé ? Contactez Karl Strong COMLAN (+229 01 97 32 49 71).
+      </span>
+      <button class="btn-primary" id="btnPayerAbonnement" onclick="afficherPaiements()">💳 Moyens de paiement</button>
+    </div>
+  </div>
+</div>
 
-      <div class="frame">
-        <div class="frame-title">Activer une licence reçue (400 FCFA / 3 mois • 1 000 FCFA / an)</div>
-        <div class="input-group">
-          <input id="entry-cle" type="text" placeholder="Collez votre clé TRICALE-..." />
-          <button class="btn-teal" onclick="actionActiverCle()">Activer</button>
-        </div>
-      </div>
+<header>
+  <div class="brand">
+    <h1>📦 TriCale Pro</h1>
+    <span id="badgeAbonnement" class="badge-abo" onclick="afficherInfosAbonnement()">Abonnement Actif</span>
+  </div>
 
-      <div class="frame">
-        <div class="frame-title">Paramètres & Export classeur Excel (.XLSX)</div>
-        <div style="margin-bottom:10px;">
-          <label for="input-x">Nombre de personnes dans la famille (X) — 1 à 16 :</label>
-          <input id="input-x" type="number" min="1" max="20" value="4" onchange="changerX(this.value)" />
-          <small id="statut-x" style="display:block; margin-top:4px; font-weight:700;"></small>
-        </div>
-        <button class="btn-teal btn-full" onclick="exporterExcelXlsx()">
-          CRÉER ET TÉLÉCHARGER MON FICHIER TRICALE PRO (.XLSX)
-        </button>
-      </div>
-    </section>
+  <nav class="nav-tabs">
+    <button class="nav-tab active" data-view="calepinage">📐 Calepinage</button>
+    <button class="nav-tab" data-view="entrepot">🏭 Entrepôt & Stock</button>
+    <button class="nav-tab" data-view="facturation">🧾 Facturation PDF</button>
+    <button class="nav-tab" data-view="historique">📅 Historique</button>
+    <button class="nav-tab" data-view="fiscalite">⚖️ Paliers Fiscaux</button>
+    <button class="nav-tab" data-view="formation">🎓 Kit Formation</button>
+  </nav>
 
-    <!-- ONGLET 2 : TABLEAU DE PROSPÉRITÉ (TP) -->
-    <section id="tab-tp" class="tab-pane">
-      <div id="tp-lock" class="lock-screen" style="display:none;">
-        <h3>TABLEAU DE PROSPÉRITÉ (TP) — ESSAI 30 JOURS TERMINÉ</h3>
-        <p id="tp-lock-reason"></p>
-        <p><strong>Promo (-60 %) :</strong> 400 FCFA / 3 mois • <strong>Annuel :</strong> 1 000 FCFA / an</p>
-        <button class="btn-teal" onclick="switchTab('accueil')">Activer ma clé TRICALE-...</button>
-      </div>
+  <div style="display:flex; gap:6px;">
+    <button class="btn-sm btn-warning" id="btnExportJsonLocal" onclick="exporterSauvegardeLocale()">💾 Export JSON</button>
+  </div>
+</header>
 
-      <div id="tp-content">
-        <div class="frame">
-          <div class="frame-title">Nouvelle ligne — Tableau de Prospérité (TP)</div>
-          <div class="form-grid">
-            <div>
-              <label>Date (AAAA-MM-JJ)</label>
-              <input id="tp-date" type="date" />
-            </div>
-            <div>
-              <label>Quantité (QTE)</label>
-              <input id="tp-qte" type="number" min="1" placeholder="Ex. 50" />
-            </div>
-            <div class="full">
-              <label>Libellé (article ou activité)</label>
-              <input id="tp-libelle" type="text" placeholder="Ex. Laitue (lot)" />
-            </div>
-            <div>
-              <label>PPU / PAU (Coût unitaire)</label>
-              <input id="tp-ppu" type="number" min="0" placeholder="Ex. 300" />
-            </div>
-            <div>
-              <label>Prix de vente unitaire (PVU)</label>
-              <input id="tp-pvu" type="number" min="0" placeholder="Ex. 500" />
-            </div>
+<main>
+  <section id="view-calepinage" class="view-section active">
+    <div class="grid-2">
+      <div>
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">1. Support (Palette / Conteneur)</span>
+            <select id="presetSupport" style="width:auto; padding:4px 8px; font-size:0.8rem;">
+              <option value="custom">Personnalisé</option>
+              <option value="1200x800x1800" selected>Palette Europe (1200×800)</option>
+              <option value="1200x1000x1800">Palette ISO (1200×1000)</option>
+              <option value="5898x2352x2393">Conteneur 20 pieds</option>
+              <option value="12032x2352x2393">Conteneur 40 pieds</option>
+            </select>
           </div>
-          <button class="btn-teal btn-full" onclick="ajouterLigneTP()">+ Ajouter au Tableau de Prospérité</button>
-        </div>
-
-        <div class="frame">
-          <div class="frame-title">Synthèse & Règle des 3 Calebasses (TP)</div>
-          <div class="kpi-grid" id="tp-kpis"></div>
-        </div>
-
-        <div class="frame">
-          <div class="frame-title">Détail des opérations (TP)</div>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Date</th><th>Année</th><th>Libellé</th><th>QTE</th><th>PPU/PAU</th><th>PVU</th>
-                  <th>Revenus Brut (RB)</th><th>Dépense (D)</th><th>Bénéfices Brut (BB)</th>
-                  <th>Salaire fixe (SF)</th><th>Épargnes (E)</th><th>Croissances (C)</th>
-                  <th>Bénéfices Net (BN)</th><th>Planif. Vie (PV)</th><th>Fond Trésorerie (FT)</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-              <tbody id="tbody-tp"></tbody>
-            </table>
+          <div class="form-row-3">
+            <div><label>Longueur (mm)</label><input type="number" id="supL" value="1200" min="1" /></div>
+            <div><label>Largeur (mm)</label><input type="number" id="supW" value="800" min="1" /></div>
+            <div><label>Hauteur max (mm)</label><input type="number" id="supH" value="1800" min="1" /></div>
+          </div>
+          <div class="form-row">
+            <div><label>Charge max (kg)</label><input type="number" id="supPoidsMax" value="1000" min="1" /></div>
+            <div><label>Tare support (kg)</label><input type="number" id="supTare" value="25" min="0" /></div>
           </div>
         </div>
-      </div>
-    </section>
 
-    <!-- ONGLET 3 : TABLEAU DE REMBOURSEMENT (TR) -->
-    <section id="tab-tr" class="tab-pane">
-      <div id="tr-lock" class="lock-screen" style="display:none;">
-        <h3>TABLEAU DE REMBOURSEMENT DES DETTES (TR) — MODULE PREMIUM</h3>
-        <p id="tr-lock-reason"></p>
-        <p><strong>Offre Promo (-60 %) :</strong> 400 FCFA / 3 mois • <strong>Annuel :</strong> 1 000 FCFA / an</p>
-        <div class="btn-row" style="justify-content:center;">
-          <button class="btn-debt" onclick="ouvrirPopupPromo()">Voir l'offre -60 %</button>
-          <button class="btn-teal" onclick="switchTab('accueil')">Entrer ma clé</button>
-        </div>
-      </div>
-
-      <div id="tr-content">
-        <div class="frame">
-          <div class="frame-title" style="color:var(--debt);">Nouvelle ligne — Remboursement de Dettes (TR)</div>
-          <div class="form-grid">
-            <div>
-              <label>Date (AAAA-MM-JJ)</label>
-              <input id="tr-date" type="date" />
-            </div>
-            <div>
-              <label>Quantité (QTE)</label>
-              <input id="tr-qte" type="number" min="1" placeholder="Ex. 10" />
-            </div>
-            <div class="full">
-              <label>Libellé (article / vente dédiée)</label>
-              <input id="tr-libelle" type="text" placeholder="Ex. Téléphone Samsung" />
-            </div>
-            <div>
-              <label>PPU / PAU (Coût unitaire)</label>
-              <input id="tr-ppu" type="number" min="0" placeholder="Ex. 60000" />
-            </div>
-            <div>
-              <label>Prix de vente unitaire (PVU)</label>
-              <input id="tr-pvu" type="number" min="0" placeholder="Ex. 90000" />
-            </div>
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">2. Colis / Marchandises</span>
+            <button class="btn-sm btn-primary" id="btnAjouterColis">+ Ajouter</button>
           </div>
-          <button class="btn-debt btn-full" onclick="ajouterLigneTR()">+ Ajouter au Tableau de Remboursement</button>
+          <div class="form-group">
+            <label>Référence colis</label>
+            <input type="text" id="colisNom" value="Carton Standard A" />
+          </div>
+          <div class="form-row-3">
+            <div><label>L (mm)</label><input type="number" id="colisL" value="400" min="1" /></div>
+            <div><label>l (mm)</label><input type="number" id="colisW" value="300" min="1" /></div>
+            <div><label>H (mm)</label><input type="number" id="colisH" value="250" min="1" /></div>
+          </div>
+          <div class="form-row-3">
+            <div><label>Poids (kg)</label><input type="number" id="colisPoids" value="12" step="0.1" min="0" /></div>
+            <div><label>Quantité</label><input type="number" id="colisQte" value="40" min="1" /></div>
+            <div><label>Couleur</label><input type="color" id="colisCouleur" value="#3b82f6" style="height:36px; padding:2px;" /></div>
+          </div>
+          <div id="listeColisContainer" style="margin-top:10px;"></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="kpi-grid">
+          <div class="kpi-box"><div class="kpi-label">Colis placés</div><div class="kpi-val" id="kpiPlaces">0 / 0</div><div class="kpi-sub" id="kpiSupports">1 support</div></div>
+          <div class="kpi-box"><div class="kpi-label">Remplissage</div><div class="kpi-val" id="kpiVolume">0 %</div><div class="kpi-sub">Volume utile</div></div>
+          <div class="kpi-box"><div class="kpi-label">Poids total</div><div class="kpi-val" id="kpiPoids">0 kg</div><div class="kpi-sub" id="kpiPoidsStatut">Conforme</div></div>
+          <div class="kpi-box"><div class="kpi-label">Hauteur atteinte</div><div class="kpi-val" id="kpiHauteur">0 mm</div><div class="kpi-sub" id="kpiCouches">0 couche(s)</div></div>
         </div>
 
-        <div class="frame">
-          <div class="frame-title" style="color:var(--debt);">Capacité de Remboursement & 3 Calebasses (TR)</div>
-          <div class="kpi-grid" id="tr-kpis"></div>
-        </div>
-
-        <div class="frame">
-          <div class="frame-title" style="color:var(--debt);">Détail des opérations (TR)</div>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th class="debt-h">Date</th><th class="debt-h">Année</th><th class="debt-h">Libellé</th>
-                  <th class="debt-h">QTE</th><th class="debt-h">PPU/PAU</th><th class="debt-h">PVU</th>
-                  <th class="debt-h">RB</th><th class="debt-h">D</th><th class="debt-h">BB</th>
-                  <th class="debt-h">RD — Mois</th><th class="debt-h">RD — Années</th>
-                  <th class="debt-h">SF</th><th class="debt-h">Épargnes (E)</th><th class="debt-h">Croissances (C)</th>
-                  <th class="debt-h">Bénéfices Net (BN)</th><th class="debt-h">Planif. Vie (PV)</th><th class="debt-h">Fond Trésorerie (FT)</th>
-                  <th class="debt-h">Action</th>
-                </tr>
-              </thead>
-              <tbody id="tbody-tr"></tbody>
-            </table>
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Schéma de palettisation</span>
+            <button class="btn-sm btn-success" id="btnEnregistrerCalepinageHisto">💾 Archiver</button>
+          </div>
+          <div class="canvas-wrap">
+            <canvas id="calepinageCanvas" width="800" height="400"></canvas>
           </div>
         </div>
       </div>
-    </section>
+    </div>
+  </section>
 
-    <!-- ONGLET 4 : GRAPHIQUES ANALYTIQUES -->
-    <section id="tab-graph" class="tab-pane">
-      <div class="frame">
-        <div class="frame-title">1. Répartition des 3 Calebasses & Bénéfice Net (TP + TR)</div>
-        <div class="chart-box"><canvas id="chartCalebasses"></canvas></div>
-      </div>
-      <div class="frame">
-        <div class="frame-title">2. Comparatif Revenus Bruts, Dépenses & Bénéfices</div>
-        <div class="chart-box"><canvas id="chartFlux"></canvas></div>
-      </div>
-      <div class="frame">
-        <div class="frame-title">3. Trajectoire Multi-Années (Épargne, Croissance & Remboursement)</div>
-        <div class="chart-box"><canvas id="chartHistorique"></canvas></div>
-      </div>
-    </section>
-
-    <!-- ONGLET 5 : HISTORIQUE MULTI-ANNÉES (comme Historique_Suivi) -->
-    <section id="tab-hist" class="tab-pane">
-      <div class="frame">
-        <div class="frame-title" style="color:var(--hist);">Suivi Historique Multi-Années (TP + TR)</div>
-        <div class="table-wrap">
+  <section id="view-entrepot" class="view-section">
+    <div id="zoneAlertesStock"></div>
+    <div class="grid-equal">
+      <div class="card">
+        <div class="card-header"><span class="card-title">📦 Articles en Stock & Paliers d'Alerte</span></div>
+        <div class="form-row">
+          <div><label>Désignation article</label><input type="text" id="stkNom" placeholder="Ex: Sac Riz 50kg" /></div>
+          <div><label>Prix unitaire (FCFA)</label><input type="number" id="stkPrix" value="15000" min="0" /></div>
+        </div>
+        <div class="form-row-3">
+          <div><label>Stock actuel</label><input type="number" id="stkQte" value="25" min="0" /></div>
+          <div><label>Palier d'alerte</label><input type="number" id="stkSeuilAlerte" value="10" min="0" /></div>
+          <div><label>Unité</label><input type="text" id="stkUnite" value="unités" /></div>
+        </div>
+        <button class="btn-primary" id="btnAjouterStock" style="width:100%; margin-bottom:14px;">+ Ajouter / Mettre à jour</button>
+        <div style="overflow-x:auto;">
           <table>
-            <thead>
-              <tr>
-                <th class="hist-h">Année</th>
-                <th class="hist-h">RB Total (TP+TR)</th>
-                <th class="hist-h">Dépenses Totales</th>
-                <th class="hist-h">Bénéfices Bruts</th>
-                <th class="hist-h">RD Mois Cumulés</th>
-                <th class="hist-h">Salaire Fixe</th>
-                <th class="hist-h">Épargnes</th>
-                <th class="hist-h">Croissances</th>
-                <th class="hist-h">Bénéfices Nets</th>
-                <th class="hist-h">Planif. Vie</th>
-                <th class="hist-h">Fond Trésorerie</th>
-              </tr>
-            </thead>
-            <tbody id="tbody-hist"></tbody>
+            <thead><tr><th>Article</th><th>Stock</th><th>Palier</th><th>Statut</th><th>Action</th></tr></thead>
+            <tbody id="tableStockBody"></tbody>
           </table>
         </div>
       </div>
-    </section>
-    <!-- ONGLET 6 : ESPACE ENTREPRISE (PME / SUPERMARCHÉ) -->
-<section id="tab-ent" class="tab-pane">
-  <div id="ent-lock" class="lock-screen">
-    <h3>ESPACE ENTREPRISE (PME & SUPERMARCHÉS) — LICENCE PRO REQUISE</h3>
-    <p>Gérez plusieurs caisses ou rayons, verrouillez les 3 Calebasses par Code PIN Direction et éditez vos rapports PDF officiels.</p>
-    <p><strong>Pack PME :</strong> 50 000 – 150 000 FCFA/an • <strong>Pack Supermarché :</strong> 250 000 – 600 000 FCFA/an</p>
-    <button class="btn-teal" onclick="switchTab('accueil')">Activer ma clé Entreprise</button>
-  </div>
 
-  <div id="ent-content" style="display:none;">
-    <div class="frame">
-      <div class="frame-title">
-        <span>Pilotage Direction & Sécurité</span>
-        <button id="btnToggleModeCaissier" onclick="basculerModeCaissier()">🔓 Mode Direction</button>
-      </div>
-      <div class="direction-only form-grid">
-        <div class="full"><label>Raison sociale</label><input id="entRaisonSociale" placeholder="Nom de l'entreprise" /></div>
-        <div><label>Numéro IFU</label><input id="entIfu" placeholder="IFU" /></div>
-        <div><label>Numéro RCCM</label><input id="entRccm" placeholder="RCCM" /></div>
-        <div><label>Téléphone</label><input id="entTelephone" placeholder="Téléphone" /></div>
-        <div><label>Ville / Adresse</label><input id="entAdresse" placeholder="Abomey-Calavi / Cotonou" /></div>
-        <div class="full"><button class="btn-navy btn-full" onclick="enregistrerProfilEntreprise()">💾 Enregistrer le profil légal</button></div>
-      </div>
-    </div>
-
-    <div class="frame">
-      <div class="frame-title">
-        <span>Recettes & Charges par Caisse / Rayon</span>
-        <button class="btn-teal" onclick="ajouterRayonOuCaisse()">+ Caisse / Rayon</button>
-      </div>
-      <div id="listeRayonsContainer"></div>
-    </div>
-
-    <div class="frame direction-only" style="background:var(--notice);">
-      <div class="frame-title">Consolidation Direction — 3 Calebasses</div>
-      <div id="resumeConsolidationBox" style="font-size:.9rem; line-height:1.6;"></div>
-      <div class="btn-row" style="margin-top:12px;">
-        <button class="btn-hist" onclick="cloturerJourneeConsolidee()">✅ Clôturer la journée</button>
-        <button class="btn-debt" onclick="imprimerRapportEntreprisePDF()">🖨️ Rapport Officiel PDF</button>
-      </div>
-    </div>
-  </div>
-</section>
-  </main>
-
-  <!-- BANDEAU PUBLICITAIRE ROTATIF (comme app.py) -->
-  <div id="bandeau-pub" class="promo-bar" onclick="ouvrirPopupPromo()">
-    🔥 1 000 FCFA/an — RÉDUCTION 60 % PENDANT 3 MOIS (400 FCFA) sur le Tableau de Remboursement !
-  </div>
-
-  <!-- NAVIGATION INFÉRIEURE -->
-  <nav class="bottom-nav">
-    <button id="nav-accueil" class="active" onclick="switchTab('accueil')"><span class="ico">🏠</span>Accueil</button>
-    <button id="nav-tp" onclick="switchTab('tp')"><span class="ico">📈</span>Prospérité</button>
-    <button id="nav-tr" onclick="switchTab('tr')"><span class="ico">💳</span>Rembours.</button>
-    <button id="nav-graph" onclick="switchTab('graph')"><span class="ico">📊</span>Graphiques</button>
-    <button id="nav-hist" onclick="switchTab('hist')"><span class="ico">📅</span>Historique</button>
-    <button id="nav-ent" onclick="switchTab('ent'); rendreInterfaceEntreprise();"><span class="ico">🏢</span>Entreprise</button>
-  </nav>
-
-  <!-- POPUP OFFRE REMBOURSEMENT (identique à promo.py) -->
-  <div id="modal-promo" class="modal-backdrop" onclick="if(event.target===this) fermerPopupPromo()">
-    <div class="modal-card">
-      <div class="modal-banner">
-        <h3>SORTIE DE DETTES : 1 000 FCFA / AN — RÉDUCTION 60 % PENDANT 3 MOIS !</h3>
-        <p>Soit 400 FCFA pour démarrer vos remboursements sans étouffer votre caisse</p>
-      </div>
-      <div class="modal-body">
-        <strong>Outils auxquels vous aurez droit :</strong>
-        <div class="modal-list">
-          <div>✓ Tableau de Remboursement des Dettes (TR) extensible (RD Mois & RD Années × 12)</div>
-          <div>✓ Répartition automatique par la Règle des Trois Calebasses (SF, Épargnes, Croissances)</div>
-          <div>✓ Calcul du Bénéfice Net (BN), Planification de Vie (PV) selon X et Fond de Trésorerie (FT)</div>
-          <div>✓ Consolidation multi-années dans Historique_Suivi (suivi long terme sans perte)</div>
-          <div>✓ Export Excel protégé compatible PC et téléphone Android/iOS</div>
+      <div class="card">
+        <div class="card-header"><span class="card-title">🏗️ Profil Société & Rayonnages</span></div>
+        <div class="form-row">
+          <div><label>Raison sociale</label><input type="text" id="entRaisonSociale" placeholder="Nom entreprise" /></div>
+          <div><label>N° IFU / RCCM</label><input type="text" id="entIfu" placeholder="Ex: 3202600012345" /></div>
         </div>
-        <div class="pay-box">
-          MTN : +229 01 97 32 49 71 | MOOV : 01 60 99 12 14 | CELTIIS : 01 47 49 72 52 | ECOBANK : 0021543592 | Titulaire : Karl Strong COMLAN
+        <button class="btn-success" id="btnEnregistrerProfil" style="width:100%; margin-bottom:14px;" onclick="enregistrerProfilEntreprise()">Enregistrer le profil</button>
+        <div id="resumeConsolidationBox" style="background:var(--bg); padding:12px; border-radius:8px; margin-bottom:12px;"></div>
+        <div id="listeRayonsContainer"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-facturation" class="view-section">
+    <div class="grid-equal">
+      <div class="card">
+        <div class="card-header"><span class="card-title">🧾 Éditeur de Facture Client</span></div>
+        <div class="form-row">
+          <div><label>N° Facture</label><input type="text" id="facNumero" value="FAC-2026-001" /></div>
+          <div><label>Date</label><input type="date" id="facDate" /></div>
         </div>
-        <div class="btn-row" style="justify-content:space-between;">
-          <button class="btn-teal" onclick="copierDemandeCle('400 FCFA / 3 mois (-60 %)'); fermerPopupPromo();">
-            Copier ma demande WhatsApp
-          </button>
-          <button class="btn-light" onclick="fermerPopupPromo()">Plus tard</button>
+        <div class="form-row">
+          <div><label>Client</label><input type="text" id="facClientNom" placeholder="Nom client" /></div>
+          <div><label>Contact / IFU</label><input type="text" id="facClientContact" placeholder="Tél. ou IFU" /></div>
+        </div>
+        <div class="form-row-3">
+          <div><label>Désignation</label><input type="text" id="facLigneDesc" placeholder="Produit / service" /></div>
+          <div><label>Qté</label><input type="number" id="facLigneQte" value="1" min="1" /></div>
+          <div><label>P.U. HT</label><input type="number" id="facLignePU" value="25000" min="0" /></div>
+        </div>
+        <div class="form-row">
+          <div><label>TVA (%)</label><input type="number" id="facTva" value="18" min="0" max="100" /></div>
+          <div style="display:flex; align-items:flex-end;">
+            <button class="btn-primary" id="btnAjouterLigneFacture" style="width:100%;">+ Ajouter la ligne</button>
+          </div>
+        </div>
+        <div style="display:flex; gap:8px; margin-top:12px;">
+          <button class="btn-success" id="btnValiderEtImprimerFacture" style="flex:1;" onclick="window.print()">🖨️ Imprimer / PDF</button>
+          <button class="btn-danger btn-sm" id="btnResetFacture">Vider</button>
+        </div>
+      </div>
+
+      <div class="card" id="zoneImpressionFacture" style="background:#fff; color:#0f172a;">
+        <div style="display:flex; justify-content:space-between; border-bottom:2px solid #0f172a; padding-bottom:12px; margin-bottom:14px;">
+          <div>
+            <h2 id="prevEmetteurNom" style="font-size:1.2rem;">VOTRE ENTREPRISE</h2>
+            <p id="prevEmetteurIfu" style="font-size:0.82rem; color:#475569;">IFU / RCCM : Non renseigné</p>
+          </div>
+          <div style="text-align:right;">
+            <strong style="font-size:1.1rem;">FACTURE</strong>
+            <p id="prevFacNum" style="font-size:0.85rem;">N° FAC-2026-001</p>
+          </div>
+        </div>
+        <div style="margin-bottom:14px; font-size:0.88rem;">
+          <strong>Facturé à :</strong> <span id="prevClientNom">—</span> (<span id="prevClientContact">—</span>)
+        </div>
+        <table style="color:#0f172a;">
+          <thead><tr style="background:#f1f5f9;"><th style="color:#0f172a;">Désignation</th><th style="color:#0f172a;">Qté</th><th style="color:#0f172a;">P.U. HT</th><th style="color:#0f172a;">Total HT</th></tr></thead>
+          <tbody id="prevFacLignes"></tbody>
+        </table>
+        <div style="text-align:right; margin-top:14px; font-size:0.95rem;">
+          <p>Total HT : <strong id="prevTotalHT">0 FCFA</strong></p>
+          <p>TVA (<span id="prevTauxTva">18</span>%) : <strong id="prevMontantTva">0 FCFA</strong></p>
+          <p style="font-size:1.15rem; margin-top:4px; color:#1d4ed8;">Net TTC : <strong id="prevTotalTTC">0 FCFA</strong></p>
         </div>
       </div>
     </div>
-  </div>
+  </section>
 
-  <script src="app.js"></script>
-  <script src="enterprise.js"></script>
+  <section id="view-historique" class="view-section">
+    <div class="card">
+      <div class="card-header"><span class="card-title">📅 Historique Local</span></div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead><tr><th>Date</th><th>Type</th><th>Référence</th><th>Montant / Volume</th></tr></thead>
+          <tbody id="tableHistoriqueBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-fiscalite" class="view-section">
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">⚖️ Paliers Fiscaux par Pays</span>
+        <select id="selectPaysFiscal" style="width:auto; min-width:220px;">
+          <option value="BJ" selected>🇧🇯 Bénin (DGI / SYSCOHADA)</option>
+          <option value="CI">🇨🇮 Côte d'Ivoire (DGI)</option>
+          <option value="SN">🇸🇳 Sénégal (DGID)</option>
+          <option value="TG">🇹🇬 Togo (OTR)</option>
+        </select>
+      </div>
+      <div id="contenuFiscalPays"></div>
+    </div>
+  </section>
+
+  <section id="view-formation" class="view-section">
+    <div class="card">
+      <div class="card-header"><span class="card-title">🎓 Kit de Formation Intégré</span></div>
+      <div id="contenuKitFormation" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap:14px;"></div>
+    </div>
+  </section>
+</main>
+
+<script src="enterprise.js"></script>
+<script src="app.js"></script>
+<script>
+  (function () {
+    const STK_KEY = "tricale_stock_v1";
+    const HIST_KEY = "tricale_histo_v1";
+    let lignesFacture = [];
+
+    function lire(k, def) {
+      try { return JSON.parse(localStorage.getItem(k) || JSON.stringify(def)); } catch (_e) { return def; }
+    }
+    function ecrire(k, v) { localStorage.setItem(k, JSON.stringify(v)); }
+
+    function ajouterHisto(type, ref, val) {
+      const h = lire(HIST_KEY, []);
+      h.unshift({ date: new Date().toISOString().slice(0, 10), type, ref, val });
+      ecrire(HIST_KEY, h.slice(0, 200));
+      rendreHisto();
+    }
+
+    function rendreHisto() {
+      const body = document.getElementById("tableHistoriqueBody");
+      if (!body) return;
+      const h = lire(HIST_KEY, []);
+      body.innerHTML = h.map((r) => `<tr><td>${r.date}</td><td>${r.type}</td><td>${r.ref}</td><td>${r.val}</td></tr>`).join("");
+    }
+
+    function rendreStock() {
+      const items = lire(STK_KEY, []);
+      const alertes = items.filter((i) => Number(i.qte) <= Number(i.seuil));
+      const zone = document.getElementById("zoneAlertesStock");
+      if (zone) {
+        zone.innerHTML = alertes.length
+          ? `<div class="alert-box alert-danger">⚠️ Alerte stock bas : ${alertes.map((a) => `${a.nom} (${a.qte})`).join(", ")}</div>`
+          : "";
+      }
+      const body = document.getElementById("tableStockBody");
+      if (body) {
+        body.innerHTML = items.map((i, idx) => {
+          const bas = Number(i.qte) <= Number(i.seuil);
+          return `<tr><td>${i.nom}</td><td>${i.qte} ${i.unite}</td><td>${i.seuil}</td><td>${bas ? "⚠️ Bas" : "✅ OK"}</td><td><button class="btn-sm btn-danger" onclick="supprimerStock(${idx})">✕</button></td></tr>`;
+        }).join("");
+      }
+    }
+
+    window.supprimerStock = function (idx) {
+      const items = lire(STK_KEY, []);
+      items.splice(idx, 1);
+      ecrire(STK_KEY, items);
+      rendreStock();
+    };
+
+    window.afficherInfosAbonnement = function () {
+      const lic = (typeof DB !== "undefined" && DB.licencesValidees && DB.licencesValidees.slice(-1)[0]) || null;
+      alert(lic ? `Licence : ${lic.cle}\nOffre : ${lic.nomOffre}\nExpire le : ${lic.expiration}` : "Aucune licence enregistrée.");
+    };
+
+    window.exporterSauvegardeLocale = function () {
+      const dump = {
+        db: typeof DB !== "undefined" ? DB : null,
+        stock: lire(STK_KEY, []),
+        histo: lire(HIST_KEY, [])
+      };
+      const blob = new Blob([JSON.stringify(dump, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `tricale_backup_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+    };
+
+    function rendreFacture() {
+      const taux = Number(document.getElementById("facTva")?.value || 0);
+      const totalHT = lignesFacture.reduce((s, l) => s + l.qte * l.pu, 0);
+      const tva = Math.round(totalHT * (taux / 100));
+      const ttc = totalHT + tva;
+      const f = (n) => `${Math.round(n).toLocaleString("fr-FR")} FCFA`;
+
+      document.getElementById("prevFacNum").textContent = `N° ${document.getElementById("facNumero").value || ""}`;
+      document.getElementById("prevClientNom").textContent = document.getElementById("facClientNom").value || "—";
+      document.getElementById("prevClientContact").textContent = document.getElementById("facClientContact").value || "—";
+      document.getElementById("prevFacLignes").innerHTML = lignesFacture.map((l) =>
+        `<tr><td>${l.desc}</td><td>${l.qte}</td><td>${f(l.pu)}</td><td>${f(l.qte * l.pu)}</td></tr>`
+      ).join("");
+      document.getElementById("prevTauxTva").textContent = taux;
+      document.getElementById("prevTotalHT").textContent = f(totalHT);
+      document.getElementById("prevMontantTva").textContent = f(tva);
+      document.getElementById("prevTotalTTC").textContent = f(ttc);
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      document.querySelectorAll(".nav-tab").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".nav-tab").forEach((b) => b.classList.remove("active"));
+          document.querySelectorAll(".view-section").forEach((s) => s.classList.remove("active"));
+          btn.classList.add("active");
+          document.getElementById(`view-${btn.dataset.view}`)?.classList.add("active");
+        });
+      });
+
+      document.getElementById("btnAjouterStock")?.addEventListener("click", () => {
+        const nom = (document.getElementById("stkNom").value || "").trim();
+        if (!nom) return;
+        const items = lire(STK_KEY, []);
+        items.push({
+          nom,
+          prix: Number(document.getElementById("stkPrix").value || 0),
+          qte: Number(document.getElementById("stkQte").value || 0),
+          seuil: Number(document.getElementById("stkSeuilAlerte").value || 0),
+          unite: (document.getElementById("stkUnite").value || "unités").trim()
+        });
+        ecrire(STK_KEY, items);
+        rendreStock();
+        ajouterHisto("Stock", nom, `${items[items.length - 1].qte} ${items[items.length - 1].unite}`);
+      });
+
+      document.getElementById("btnAjouterLigneFacture")?.addEventListener("click", () => {
+        const desc = (document.getElementById("facLigneDesc").value || "").trim();
+        const qte = Number(document.getElementById("facLigneQte").value || 1);
+        const pu = Number(document.getElementById("facLignePU").value || 0);
+        if (!desc) return;
+        lignesFacture.push({ desc, qte, pu });
+        rendreFacture();
+      });
+
+      document.getElementById("btnResetFacture")?.addEventListener("click", () => {
+        lignesFacture = [];
+        rendreFacture();
+      });
+
+      const fiscalBox = document.getElementById("contenuFiscalPays");
+      if (fiscalBox) {
+        fiscalBox.innerHTML = "<p style='color:var(--text-muted)'>Régime SYSCOHADA / DGI : conservez vos factures et exports JSON mensuels pour votre déclaration annuelle.</p>";
+      }
+      const kitBox = document.getElementById("contenuKitFormation");
+      if (kitBox) {
+        kitBox.innerHTML = "<div class='card'><strong>1. Génération</strong><br>Générez la clé avec <code>py prive/generateur_vendeur.py</code>.</div><div class='card'><strong>2. Activation</strong><br>Collez la clé dans l'écran d'accueil.</div>";
+      }
+
+      rendreStock();
+      rendreHisto();
+      rendreFacture();
+    });
+  })();
+</script>
 </body>
 </html>

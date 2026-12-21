@@ -23,23 +23,27 @@ const DEFAULT_ENT_DATA = {
   journalConsolidation: []
 };
 
+function clonerObjet(obj) {
+  return JSON.parse(JSON.stringify(obj));
+}
+
 function chargerDonneesEntreprise() {
   try {
     const raw = localStorage.getItem(STORAGE_ENT_KEY);
-    if (!raw) return structuredClone(DEFAULT_ENT_DATA);
+    if (!raw) return clonerObjet(DEFAULT_ENT_DATA);
     const parsed = JSON.parse(raw);
     return {
-      profil: { ...DEFAULT_ENT_DATA.profil, ...(parsed.profil || {}) },
-      securite: { ...DEFAULT_ENT_DATA.securite, ...(parsed.securite || {}) },
+      profil: Object.assign({}, DEFAULT_ENT_DATA.profil, parsed.profil || {}),
+      securite: Object.assign({}, DEFAULT_ENT_DATA.securite, parsed.securite || {}),
       rayons: Array.isArray(parsed.rayons) && parsed.rayons.length > 0
         ? parsed.rayons
-        : structuredClone(DEFAULT_ENT_DATA.rayons),
+        : clonerObjet(DEFAULT_ENT_DATA.rayons),
       journalConsolidation: Array.isArray(parsed.journalConsolidation)
         ? parsed.journalConsolidation
         : []
     };
-  } catch {
-    return structuredClone(DEFAULT_ENT_DATA);
+  } catch (_e) {
+    return clonerObjet(DEFAULT_ENT_DATA);
   }
 }
 
@@ -47,31 +51,31 @@ function sauvegarderDonneesEntreprise(data) {
   localStorage.setItem(STORAGE_ENT_KEY, JSON.stringify(data));
 }
 
-// Lit directement dans DB.licencesValidees de app.js
 function getNiveauLicenceActif() {
   try {
-    const aujourd = todayISO();
+    const aujourd = typeof todayISO === "function" ? todayISO() : new Date().toISOString().slice(0, 10);
+    const storageKey = typeof STORAGE_KEY === "string" ? STORAGE_KEY : "tricale_pro_mobile_db_v1";
     const licences = (typeof DB !== "undefined" && Array.isArray(DB.licencesValidees))
       ? DB.licencesValidees
-      : (JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}").licencesValidees || []);
+      : (JSON.parse(localStorage.getItem(storageKey) || "{}").licencesValidees || []);
 
     let niveauMax = "PARTICULIER";
     const ordre = { PARTICULIER: 0, PME: 1, BUSINESS: 2, CORPORATE: 3 };
 
     for (const lic of licences) {
       if (lic.expiration && aujourd > lic.expiration) continue;
-      const mod = (lic.module || "").toUpperCase();
-      const code = (lic.codeOffre || "").toUpperCase();
+      const mod = String(lic.module || "").toUpperCase();
+      const code = String(lic.codeOffre || "").toUpperCase();
 
       let niv = "PARTICULIER";
-      if (mod === "CORPORATE" || code.includes("CORPORATE")) niv = "CORPORATE";
-      else if (mod === "BUSINESS" || code.includes("SUPERMARCHE")) niv = "BUSINESS";
-      else if (mod === "PME" || code.includes("PME")) niv = "PME";
+      if (mod === "CORPORATE" || code.indexOf("CORPORATE") !== -1) niv = "CORPORATE";
+      else if (mod === "BUSINESS" || code.indexOf("SUPERMARCHE") !== -1) niv = "BUSINESS";
+      else if (mod === "PME" || code.indexOf("PME") !== -1) niv = "PME";
 
       if (ordre[niv] > ordre[niveauMax]) niveauMax = niv;
     }
     return niveauMax;
-  } catch {
+  } catch (_e) {
     return "PARTICULIER";
   }
 }
@@ -94,7 +98,7 @@ function basculerModeCaissier() {
     data.securite.modeCaissierActif = true;
     sauvegarderDonneesEntreprise(data);
     appliquerRestrictionsModeCaissier();
-    alert("Mode Caissier activé ! Les 3 Calebasses et les soldes globaux sont maintenant masqués.");
+    alert("Mode Caissier activé ! Les 3 Calebasses et les soldes globaux sont masqués.");
     return;
   }
 
@@ -166,11 +170,11 @@ function ajouterRayonOuCaisse() {
   const data = chargerDonneesEntreprise();
 
   if (niveau === "PME" && data.rayons.length >= 3) {
-    alert("Le Pack PME est limité à 3 caisses/activités. Passez au Pack Business Supermarché pour des rayons illimités.");
+    alert("Le Pack PME est limité à 3 caisses/activités.");
     return;
   }
 
-  const nom = prompt("Nom du nouveau rayon ou de la nouvelle caisse (ex: Caisse 3, Rayon Boissons) :");
+  const nom = prompt("Nom du nouveau rayon ou de la nouvelle caisse :");
   if (!nom || !nom.trim()) return;
 
   data.rayons.push({
@@ -214,11 +218,9 @@ function cloturerJourneeConsolidee() {
   }
 
   const dateJour = new Date().toLocaleDateString("fr-FR");
-  data.journalConsolidation.unshift({
-    date: dateJour,
-    detailsRayons: structuredClone(data.rayons),
-    ...bilan
-  });
+  data.journalConsolidation.unshift(
+    Object.assign({ date: dateJour, detailsRayons: clonerObjet(data.rayons) }, bilan)
+  );
 
   data.rayons.forEach((r) => {
     r.recettesJour = 0;
@@ -227,7 +229,7 @@ function cloturerJourneeConsolidee() {
 
   sauvegarderDonneesEntreprise(data);
   rendreInterfaceEntreprise();
-  alert(`Journée du ${dateJour} clôturée et consolidée !`);
+  alert(`Journée du ${dateJour} clôturée et consolidée.`);
 }
 
 function imprimerRapportEntreprisePDF() {
@@ -238,7 +240,7 @@ function imprimerRapportEntreprisePDF() {
   }
 
   const bilan = calculerConsolidationRayons();
-  const f = (n) => Number(n || 0).toLocaleString("fr-FR") + " FCFA";
+  const f = (n) => `${Number(n || 0).toLocaleString("fr-FR")} FCFA`;
 
   const lignesRayons = data.rayons
     .map(
@@ -256,7 +258,7 @@ function imprimerRapportEntreprisePDF() {
 
   const fenetreImpression = window.open("", "_blank");
   if (!fenetreImpression) {
-    alert("Veuillez autoriser les fenêtres pop-up pour afficher le rapport PDF.");
+    alert("Autorisez les fenêtres pop-up pour afficher le rapport PDF.");
     return;
   }
 
@@ -269,33 +271,23 @@ function imprimerRapportEntreprisePDF() {
       <style>
         body { font-family: Calibri, Arial, sans-serif; color: #1e293b; padding: 30px; }
         .header { display: flex; justify-content: space-between; border-bottom: 3px solid #1B365D; padding-bottom: 15px; margin-bottom: 25px; }
-        .badge { background: #1B365D; color: #FFE66D; padding: 5px 12px; border-radius: 4px; font-size: 12px; font-weight: bold; }
         table { width: 100%; border-collapse: collapse; margin-top: 15px; }
         th { background: #006D77; color: #fff; padding: 10px; border: 1px solid #cbd5e1; text-align: left; }
         .calebasses { display: flex; gap: 15px; margin-top: 25px; }
         .box { flex: 1; border: 2px solid #006D77; border-radius: 8px; padding: 15px; text-align: center; }
-        .footer { margin-top: 40px; font-size: 12px; color: #64748b; text-align: center; border-top: 1px solid #e2e8f0; padding-top: 10px; }
       </style>
     </head>
     <body>
       <div class="header">
         <div>
           <h1 style="margin:0;color:#1B365D;">${data.profil.raisonSociale}</h1>
-          <p style="margin:4px 0;font-size:13px;">
-            ${data.profil.ifu ? "IFU : <strong>" + data.profil.ifu + "</strong> | " : ""}
-            ${data.profil.rccm ? "RCCM : <strong>" + data.profil.rccm + "</strong>" : ""}
-          </p>
-          <p style="margin:2px 0;font-size:13px;">${data.profil.adresse} ${
-    data.profil.telephone ? "• Tél : " + data.profil.telephone : ""
-  }</p>
+          <p style="margin:4px 0;font-size:13px;">${data.profil.adresse}</p>
         </div>
         <div style="text-align:right;">
-          <span class="badge">TRICALE PRO ENTREPRISE</span>
-          <p style="margin-top:8px;font-size:13px;">Date d'édition : <strong>${new Date().toLocaleDateString("fr-FR")}</strong></p>
+          <strong>TRICALE PRO ENTREPRISE</strong>
+          <p style="margin-top:8px;font-size:13px;">Date : <strong>${new Date().toLocaleDateString("fr-FR")}</strong></p>
         </div>
       </div>
-
-      <h2>1. Situation Consolidée par Caisse / Rayon</h2>
       <table>
         <thead>
           <tr>
@@ -311,31 +303,14 @@ function imprimerRapportEntreprisePDF() {
             <td style="padding:10px;border:1px solid #cbd5e1;">TOTAL CONSOLIDÉ</td>
             <td style="padding:10px;border:1px solid #cbd5e1;text-align:right;">${f(bilan.totalRecettes)}</td>
             <td style="padding:10px;border:1px solid #cbd5e1;text-align:right;">${f(bilan.totalCharges)}</td>
-            <td style="padding:10px;border:1px solid #cbd5e1;text-align:right;color:#006D77;">${f(
-              bilan.beneficeNetConsolide
-            )}</td>
+            <td style="padding:10px;border:1px solid #cbd5e1;text-align:right;color:#006D77;">${f(bilan.beneficeNetConsolide)}</td>
           </tr>
         </tbody>
       </table>
-
-      <h2>2. Répartition Stratégique des 3 Calebasses (Direction)</h2>
       <div class="calebasses">
-        <div class="box">
-          <div style="font-size:13px;color:#475569;">CALEBASSE 1 — SALAIRE FIXE (50%)</div>
-          <div style="font-size:20px;font-weight:bold;color:#1B365D;margin-top:6px;">${f(bilan.salaireFixe)}</div>
-        </div>
-        <div class="box">
-          <div style="font-size:13px;color:#475569;">CALEBASSE 2 — ÉPARGNES & HÉRITAGE (30%)</div>
-          <div style="font-size:20px;font-weight:bold;color:#2D6A4F;margin-top:6px;">${f(bilan.epargnes)}</div>
-        </div>
-        <div class="box">
-          <div style="font-size:13px;color:#475569;">CALEBASSE 3 — CROISSANCE & INVESTISSEMENT (20%)</div>
-          <div style="font-size:20px;font-weight:bold;color:#7F4F24;margin-top:6px;">${f(bilan.croissance)}</div>
-        </div>
-      </div>
-
-      <div class="footer">
-        Document généré par <strong>TriCale Pro</strong> — « Planifier sa vie et celle de sa postérité à travers l'activité qu'on exerce »
+        <div class="box"><div>SALAIRE FIXE (50%)</div><strong>${f(bilan.salaireFixe)}</strong></div>
+        <div class="box"><div>ÉPARGNES (30%)</div><strong>${f(bilan.epargnes)}</strong></div>
+        <div class="box"><div>CROISSANCE (20%)</div><strong>${f(bilan.croissance)}</strong></div>
       </div>
       <script>window.onload = () => { window.print(); };</script>
     </body>
@@ -344,9 +319,6 @@ function imprimerRapportEntreprisePDF() {
   fenetreImpression.document.close();
 }
 
-/* --------------------------------------------------------------------------
-   INTÉGRATION AVEC LES ONGLETS DE index.html
-   -------------------------------------------------------------------------- */
 function enregistrerProfilEntreprise() {
   const data = chargerDonneesEntreprise();
   data.profil.raisonSociale =
@@ -355,27 +327,21 @@ function enregistrerProfilEntreprise() {
   data.profil.rccm = (document.getElementById("entRccm")?.value || "").trim();
   data.profil.telephone = (document.getElementById("entTelephone")?.value || "").trim();
   data.profil.adresse = (document.getElementById("entAdresse")?.value || "").trim();
-
   sauvegarderDonneesEntreprise(data);
-  alert("Profil légal de l'entreprise enregistré avec succès !");
+  alert("Profil légal enregistré.");
 }
 
 function mettreAJourResumeConsolidationUI() {
   const bilan = calculerConsolidationRayons();
   const box = document.getElementById("resumeConsolidationBox");
   if (!box) return;
-
-  const f = (n) => Number(n || 0).toLocaleString("fr-FR") + " FCFA";
+  const f = (n) => `${Number(n || 0).toLocaleString("fr-FR")} FCFA`;
   box.innerHTML = `
-    <div><strong>Total Recettes Consolidées :</strong> ${f(bilan.totalRecettes)}</div>
-    <div><strong>Total Charges Directes :</strong> ${f(bilan.totalCharges)}</div>
-    <div style="font-size:16px; color:#006D77; margin:6px 0;">
-      <strong>Bénéfice Net à Répartir :</strong> ${f(bilan.beneficeNetConsolide)}
-    </div>
-    <hr style="border:none; border-top:1px solid #CBE3EA; margin:8px 0;">
-    <div>1️⃣ <strong>Salaire Fixe (50%) :</strong> ${f(bilan.salaireFixe)}</div>
-    <div>2️⃣ <strong>Épargnes & Héritage (30%) :</strong> ${f(bilan.epargnes)}</div>
-    <div>3️⃣ <strong>Croissance & Investissement (20%) :</strong> ${f(bilan.croissance)}</div>
+    <div><strong>Recettes :</strong> ${f(bilan.totalRecettes)} | <strong>Charges :</strong> ${f(bilan.totalCharges)}</div>
+    <div style="font-size:16px; color:#006D77; margin:6px 0;"><strong>Bénéfice Net :</strong> ${f(bilan.beneficeNetConsolide)}</div>
+    <div>1️⃣ Salaire Fixe (50%) : ${f(bilan.salaireFixe)}</div>
+    <div>2️⃣ Épargnes (30%) : ${f(bilan.epargnes)}</div>
+    <div>3️⃣ Croissance (20%) : ${f(bilan.croissance)}</div>
   `;
 }
 
@@ -409,8 +375,7 @@ function rendreInterfaceEntreprise() {
 
   const btnPin = document.getElementById("btnToggleModeCaissier");
   if (btnPin) {
-    btnPin.style.display =
-      niveau === "BUSINESS" || niveau === "CORPORATE" ? "inline-block" : "none";
+    btnPin.style.display = niveau === "BUSINESS" || niveau === "CORPORATE" ? "inline-block" : "none";
   }
 
   const container = document.getElementById("listeRayonsContainer");
@@ -421,12 +386,10 @@ function rendreInterfaceEntreprise() {
       <div style="display:grid; grid-template-columns: 2fr 1fr 1fr auto; gap:6px; align-items:center; padding:8px 0; border-bottom:1px solid #E5E9F0;">
         <strong style="font-size:.85rem;">${r.nom}</strong>
         <input type="number" min="0" value="${r.recettesJour || 0}"
-          placeholder="Recettes"
           oninput="mettreAJourMontantRayon('${r.id}', 'recettesJour', this.value)" />
         <input type="number" min="0" value="${r.chargesJour || 0}"
-          placeholder="Charges"
           oninput="mettreAJourMontantRayon('${r.id}', 'chargesJour', this.value)" />
-        <button class="del-btn" onclick="supprimerRayonOuCaisse('${r.id}')" title="Supprimer">✕</button>
+        <button class="del-btn" onclick="supprimerRayonOuCaisse('${r.id}')">✕</button>
       </div>`
       )
       .join("");
