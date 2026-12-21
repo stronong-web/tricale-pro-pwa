@@ -1,21 +1,25 @@
 {
-  "name": "TriCale Pro — Planifier sa vie et celle de sa postérité",
+  "name": "TriCale Pro",
   "short_name": "TriCale Pro",
-  "description": "Tableaux de Prospérité, Remboursement et Pilotage Entreprise — 100 % Hors Ligne",
-  "start_url": "./index.html",
+  "description": "Tableaux TriCale Pro hors ligne — Prospérité et Remboursement",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
+  "orientation": "any",
   "background_color": "#F4F6F9",
   "theme_color": "#1B365D",
   "icons": [
     {
       "src": "./icon-192.png",
       "sizes": "192x192",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any maskable"
     },
     {
       "src": "./icon-512.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any maskable"
     }
   ]
 }
